@@ -1,6 +1,6 @@
 # Project State -- Namma Space
 
-> Last updated: 2026-10-24
+> Last updated: 2026-11-28
 
 ## What Is Done
 
@@ -8,6 +8,29 @@
 - [x] Pushed to GitHub remote `origin`: `https://github.com/Ishant-1826/namma_ml.git`.
 - [x] `requirements.txt` created and dependencies installed in `.venv`.
 - [x] `docs/COMPETITION.md` written detailing Techfest Round 1 rules, deliverables, criteria, and dates.
+
+### Phase 10 (2026-11-28): Round 2 Rebaseline & Audit
+
+- [x] `docs/COMPETITION.md` updated from `docs/reference/namma space.pdf` with full **Round 2** scope/deliverables/criteria (deadline 30 Nov 2026) and **Round 3** schedule/deliverables/weights (16–17 Dec 2026 at IIT Bombay; AR navigation 10% bonus; Juspay incentive).
+- [x] `AGENTS.md` Rules 8 and 10 updated for Round 2 deadline (30 Nov 2026) and Round 3 dates (16–17 Dec 2026); all other rules preserved.
+- [x] `docs/AUDIT_ROUND2.md` written (read-only audit, no viewer code modified): file-by-file map of `viewer/`, `pipeline/`, `scripts/`, `configs/`; `VITE_ASSET_BASE` & `scene.json` loading chain; 2D `occupancy.json` collision proxy (no `.glb`); missing POI/pathfinding/path-rendering status on `round2-backward-path`; current `WebGLRenderer`/`SparkRenderer`/DPR settings; COOP/COEP gap in `viewer/public/_headers`.
+- [x] Top 5 suspected causes of blurry path ranked for user confirmation prior to Round 2 / Phase 11 diagnosis.
+
+**Reproduce / Verify:**
+```powershell
+git -C namma_space_v2 log -n 3 --oneline
+git -C namma_space_v2 status --short
+```
+
+**Known Issues / TODOs (Round 2 on `round2-backward-path`):**
+- No POIs, spatial index, search UI, A* pathfinder, or 3D path renderer exist yet on `round2-backward-path` (`upstream/round2-poi-navigation` has an upstream implementation not merged here).
+- `viewer/public/_headers` does not set `Cross-Origin-Opener-Policy: same-origin` or `Cross-Origin-Embedder-Policy: require-corp` (no `SharedArrayBuffer`).
+- Clarify with user before implementing Phase 11 blur diagnosis (which branch/path & missing `docs/reference/viewer_blur.png`).
+
+---
+
+## Earlier Milestones (Round 1 / Phase 9b)
+
 - [x] `AGENTS.md` updated with Rule 10 on competition scope/priority alignment.
 - [x] `scripts/check_env.py` updated with automatic Windows PATH registry resolution.
 - [x] FFmpeg and CUDA Toolkit 13.4 installed and detected.

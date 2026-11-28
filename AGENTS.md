@@ -33,6 +33,11 @@ All AI agents (and human contributors) working in this repo **must** follow thes
 
 ## General
 
-8. Favour **simple, robust** choices over clever ones — deadline is 31 Oct 2026.
+8. Favour **simple, robust** choices over clever ones.
+   - **Round 1** deadline was 31 Oct 2026 (done).
+   - **Round 2** deadline is **30 Nov 2026** — focus on POI tagging, pathfinding, search UI, and code cleanliness.
+   - **Round 3** is 16–17 Dec 2026 (on-site at IIT Bombay).
 9. Keep docs up-to-date; stale docs are worse than no docs.
-10. When making scope or priority decisions, read `docs/COMPETITION.md`. Round 1 is judged on SOP and pipeline soundness, visual quality, viewer performance, and documentation and video clarity.
+10. When making scope or priority decisions, read `docs/COMPETITION.md`.
+    - **Round 2** (deadline 30 Nov 2026) is judged on: spatial indexing & POI tagging, pathfinding accuracy, search UI & transition, and code cleanliness & repo setup.
+    - **Round 3** (16–17 Dec 2026): on-site capture of an IIT Bombay venue, live pitch & Q&A; AR navigation is a 10% bonus.
