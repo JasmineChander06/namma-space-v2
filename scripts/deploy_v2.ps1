@@ -8,7 +8,9 @@
 #   pwsh -File scripts/deploy_v2.ps1 -Force   # re-deploy even if done file exists
 
 param(
-    [switch]$Force
+    [switch]$Force,
+    [string]$ProjectName,
+    [string]$Branch
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,23 +20,27 @@ Set-Location $repoRoot
 
 . "$PSScriptRoot/common.ps1"
 
-# ---- Safety guard: resolve project name from config and refuse forbidden targets ----
+# ---- Safety guard: resolve project name from config/param and refuse forbidden targets ----
 $configPath = Join-Path $repoRoot "configs/default.yaml"
-$projectName = Get-YamlSectionValue -ConfigPath $configPath -Section "deploy" -Key "pages_project_name"
-$branch      = Get-YamlSectionValue -ConfigPath $configPath -Section "deploy" -Key "pages_branch"
+if (-not $ProjectName) {
+    $ProjectName = Get-YamlSectionValue -ConfigPath $configPath -Section "deploy" -Key "pages_project_name"
+}
+if (-not $Branch) {
+    $Branch = Get-YamlSectionValue -ConfigPath $configPath -Section "deploy" -Key "pages_branch"
+}
 
 $FORBIDDEN = @("namma-ml-viewer", "namma-ml-viewer-r2")
 foreach ($bad in $FORBIDDEN) {
-    if ($projectName -eq $bad) {
-        Write-Host "[ABORT] Refusing to deploy: target project '$projectName' is a protected Round 1 / workers.dev project."
+    if ($ProjectName -eq $bad) {
+        Write-Host "[ABORT] Refusing to deploy: target project '$ProjectName' is a protected Round 1 / workers.dev project."
         Write-Host "        Edit configs/default.yaml deploy.pages_project_name to 'namma-space-v2' and retry."
         exit 1
     }
 }
 
 $ALLOWED = "namma-space-v2"
-if ($projectName -ne $ALLOWED) {
-    Write-Host "[ABORT] Refusing to deploy: target project '$projectName' is not the allowed v2 project ('$ALLOWED')."
+if ($ProjectName -ne $ALLOWED) {
+    Write-Host "[ABORT] Refusing to deploy: target project '$ProjectName' is not the allowed v2 project ('$ALLOWED')."
     Write-Host "        Set deploy.pages_project_name = namma-space-v2 in configs/default.yaml and retry."
     exit 1
 }

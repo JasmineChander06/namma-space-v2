@@ -44,13 +44,14 @@
 |------|------|
 | `navgrid.ts` | `NavGrid`: wraps `OccupancyGrid`, `worldToCell`, `isCellWalkable`, `isValidCell`, neighbour enumeration |
 | `distanceField.ts` | `dijkstraFrom(navGrid, startCell)` — full BFS/Dijkstra distance field from one cell |
-| `astar.ts` | A\* path search returning `Cell[]` waypoints |
-| `pathfinder.ts` | High-level `findPath(navGrid, from, to)` → world-space `THREE.Vector3[]` waypoints |
-| `smoother.ts` | Path smoothing (Catmull-Rom / string-pull) for route display |
+| `pathfinder.ts` | A\* pathfinding on 8-connected grid with clearance penalty and line-of-sight string-pulling smoothing |
+| `astar.ts` | Unused re-export wrapper (`export * from "./pathfinder"`) |
+| `smoother.ts` | Unused re-export wrapper (`export * from "./pathfinder"`) |
+| `index.ts` | Barrel re-export (`navgrid`, `pathfinder`, `distanceField`; currently unused) |
 | `route_state.ts` | `RouteState`: manages active route, progress tracking, next-waypoint logic |
 | `instructions.ts` | Turn-by-turn instruction generation from waypoints (direction, distance, landmark) |
-| ~~`nav_grid.ts`~~ | **Deleted Phase 12** (was a re-export wrapper; `main.ts` now imports `navgrid.ts` directly) |
-| ~~`distance_field.ts`~~ | **Deleted Phase 12** (was a re-export wrapper; `main.ts` now imports `distanceField.ts` directly) |
+| ~~`nav_grid.ts`~~ | **Deleted Phase 12** (was a re-export wrapper; `main.ts` already imports `navgrid.ts`) |
+| ~~`distance_field.ts`~~ | **Deleted Phase 12** (was a re-export wrapper; `main.ts` switched to `distanceField.ts`) |
 
 #### `viewer/src/ui/`
 
@@ -196,7 +197,7 @@ Vite copies `viewer/public/_headers` verbatim into `viewer/dist/_headers`.
 ```
 
 > [!IMPORTANT]
-> COEP `require-corp` requires that every cross-origin resource (Spark WASM, workers, CDN fonts) sends `Cross-Origin-Resource-Policy: cross-origin` or is same-origin. Verify `crossOriginIsolated === true` in the browser console after the next deployment. If any third-party asset blocks with a COEP error, report before shipping.
+> Local preview with `wrangler pages dev viewer/dist` confirmed `/*` COOP/COEP headers + Cache-Control rules parse (`4 valid header rules`) and apply cleanly: in headless Chrome, `window.crossOriginIsolated === true`, `SharedArrayBuffer` is defined, `scene.json`, `occupancy.json`, `poi.json`, `scene.v1.spz` (`439,824` splats in `874.8 ms`), and Spark blob workers all loaded with HTTP 200 and zero errors or COEP blocks. Fonts use OS system stacks (`system-ui`, `ui-monospace`) with no external font requests. Live `namma-space-v2.pages.dev` deploy has not yet been run.
 
 ---
 
@@ -205,7 +206,7 @@ Vite copies `viewer/public/_headers` verbatim into `viewer/dist/_headers`.
 | Item | Status |
 |------|--------|
 | **Backward-path feature** (original branch goal) | Not implemented; branch merged POI/nav from upstream instead |
-| **COOP/COEP live verification** | Added to `_headers` but not yet deployed; `crossOriginIsolated` unverified |
+| **COOP/COEP live Pages verification** | Verified locally via `wrangler pages dev` (`crossOriginIsolated === true`); live Pages deploy not yet run |
 | **Blur diagnosis** | Not done — `docs/reference/viewer_blur.png` does not exist; reference images need user confirmation (see `docs/reference/image.png` etc.) |
 | **README update** | `README.md` does not reflect Round 2 POI/nav/search features |
 | **controls.ts `L` key** | Modal now correct (toggles POI labels). Pre-Phase 12 modal said "walkable boundary" — fixed. |

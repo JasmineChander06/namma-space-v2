@@ -14,7 +14,7 @@
 #### Done
 - [x] **`scripts/deploy_v2.ps1` created** — canonical deploy script: runs tests, builds, audits 25 MiB limit, deploys to `namma-space-v2` only. Refuses `namma-ml-viewer` and `namma-ml-viewer-r2` (hard-coded allowlist). ASCII-only output. Uses same `Invoke-Native` / `Get-YamlSectionValue` helpers via `common.ps1`.
 - [x] **`scripts/build_and_deploy_pages.ps1` guarded** — now exits immediately with a message pointing to `deploy_v2.ps1` (AGENTS.md Rule 11 satisfied).
-- [x] **COOP/COEP headers added** to `viewer/public/_headers`: `/*` block sets `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Cache-Control rules preserved.
+- [x] **COOP/COEP headers added and locally verified** in `viewer/public/_headers`: `/*` block sets `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, preserving `Cache-Control` rules. Verified via local `wrangler pages dev viewer/dist` + headless Chrome: `window.crossOriginIsolated === true`, `SharedArrayBuffer` enabled, `scene.json` / `occupancy.json` / `poi.json` / `scene.v1.spz` (`439,824` splats) / Spark blob workers all loaded cleanly with zero errors (fonts are system-ui/ui-monospace, no external font requests).
 - [x] **`viewer/index.html` controls modal fixed and completed**:
   - Badge updated: `Phase 8` -> `Phase 12`.
   - Added: `/ or Ctrl+K` (open spatial search), `Click POI label` (reveal card), `G` (auto-walk), `C` (clear route), `O` (nav debug overlay).
@@ -39,7 +39,12 @@
 | `R` | `controls.ts` | Reset to spawn position and yaw |
 | `U` | `controls.ts` -> callback in `main.ts` | Toggle explore-unreconstructed-areas mode |
 | `H` | `controls.ts` -> callback in `main.ts` | Toggle head-bob (0.015 m) |
-| `/` or `Ctrl+K` | `main.ts` keydown | Open spatial POI search |
+| `/` (`Slash`) or `Ctrl+K` / `Cmd+K` | `main.ts` keydown | Open spatial POI search (closes open POI card) |
+| `ArrowDown` / `ArrowUp` (Search open) | `ui/search_bar.ts` | Move highlight down/up in search results (isolated from WASD/arrows) |
+| `Enter` (Search open) | `ui/search_bar.ts` | Start A* navigation to highlighted POI |
+| `Shift+Enter` (Search open) | `ui/search_bar.ts` | Animated jump to highlighted POI |
+| `Esc` (Search open) | `ui/search_bar.ts` | Close search bar and restore pointer lock |
+| `Esc` (Authoring form open) | `ui/poi_authoring.ts` | Close POI edit/create modal (all other typing isolated) |
 | `1` | `main.ts` keydown | Quality preset: Low (0.5x) |
 | `2` | `main.ts` keydown | Quality preset: Med (0.75x) [default] |
 | `3` | `main.ts` keydown | Quality preset: High (1.0x) |
@@ -60,10 +65,11 @@ cd viewer; npm test; npm run build
 ```
 
 **Known Issues / TODOs after Phase 12:**
-- COOP/COEP added to `_headers` but not yet deployed; `crossOriginIsolated` unverified in live browser.
+- COOP/COEP verified locally via `wrangler pages dev`, not yet deployed to live `namma-space-v2.pages.dev`.
+- Unused legacy re-export wrappers remaining in `viewer/src/nav/`: `astar.ts`, `smoother.ts` (re-export `./pathfinder`), and `index.ts` (camelCase filenames; left untouched while snake_case wrappers `nav_grid.ts` and `distance_field.ts` were removed).
 - `docs/reference/` untracked files need a clean-up commit (5 files + 1 deleted typo-PDF).
-- Blur diagnosis (`docs/BLUR_REPORT.md`) pending -- needs user to confirm which reference image to use.
-- `deploy_v2.ps1` not yet run (Cloudflare auth required).
+- Blur diagnosis (`docs/BLUR_REPORT.md`) pending -- awaiting user clarification on Item 7 image comparison.
+- `deploy_v2.ps1` not yet run against live Cloudflare Pages.
 
 ---
 
