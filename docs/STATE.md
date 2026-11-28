@@ -371,6 +371,13 @@
     - Full Vitest suite passing (35/35 unit tests in `viewer/test/`).
     - Cold download latency: ~3.0s total over the wire.
   - **Deployment Guide**: Comprehensive guide documented in `docs/deploy/README_DEPLOY.md`.
+- [x] **Phase 9b: v2 Cloudflare Pages Project Setup & Decoupling** -- COMPLETE (2026-11-28):
+  - **New Production URL**: `https://namma-space-v2.pages.dev/` (deployment hash: `https://baa4bff7.namma-space-v2.pages.dev`).
+  - **Decoupled Config**: Added `deploy` section (`pages_project_name: namma-space-v2`, `pages_branch: main`, `r2_bucket_name: namma-space-v2-scene`) to `configs/default.yaml`; updated `scripts/common.ps1`, `scripts/build_and_deploy_pages.ps1`, and `scripts/deploy_r2.ps1` to load these values instead of hardcoding Round 1 names.
+  - **Build & Deploy**: Ran `npm install` and `npm run build` in `viewer/`; verified `viewer/dist/_headers` and uploaded 6 files to `namma-space-v2` via `npx wrangler pages deploy`.
+  - **Full Deployment**: Downloaded `scene.v1.spz` (8.64 MB), `occupancy.json`, `occupancy.png`, `scene.json` read-only from Round 1 URL; rebuilt `viewer/dist/` (8 files, all under 25 MiB, `_headers` and `scene.v1.spz` present); deployed via `npx wrangler pages deploy namma_space_v2/viewer/dist --project-name namma-space-v2 --branch main`. Deployment hash URL: `https://24e0349f.namma-space-v2.pages.dev`.
+  - **R2**: Not enabled on this Cloudflare account (`code: 10042`). All assets served from Pages directly (Pages-only Option A).
+  - **Safety**: Round 1 project `namma-ml-viewer` was never touched. `scene.v1.spz` is gitignored and not committed.
 - [ ] Phase 7b: First-person WASD + pointer-lock roaming controls, eye-height maintenance, and 2D occupancy grid collision detection.
 
 

@@ -45,3 +45,42 @@ function Invoke-Native {
         throw "Command '$Exe' exited with non-zero exit code: $LASTEXITCODE"
     }
 }
+
+function Get-YamlSectionValue {
+    <#
+    Read a scalar key from a top-level YAML section in configs/default.yaml.
+    #>
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ConfigPath,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Section,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Key
+    )
+
+    if (-not (Test-Path $ConfigPath)) {
+        throw "Config file not found: $ConfigPath"
+    }
+
+    $inSection = $false
+    foreach ($rawLine in Get-Content -Path $ConfigPath) {
+        $line = $rawLine -replace '#.*$', ''
+        if ($line -match '^\s*$') { continue }
+
+        if ($line -match '^([A-Za-z0-9_]+):\s*$') {
+            $inSection = ($Matches[1] -eq $Section)
+            continue
+        }
+
+        if ($inSection -and $line -match '^\s{2,}([A-Za-z0-9_]+):\s*(.+?)\s*$') {
+            if ($Matches[1] -eq $Key) {
+                return $Matches[2].Trim('"', "'")
+            }
+        }
+    }
+
+    throw "Missing '$Section.$Key' in $ConfigPath"
+}

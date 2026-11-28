@@ -1,11 +1,21 @@
 param(
-    [switch]$Force
+    [switch]$Force,
+    [string]$ProjectName,
+    [string]$Branch
 )
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
 
 . "$PSScriptRoot/common.ps1"
+
+$configPath = Join-Path $repoRoot "configs/default.yaml"
+if (-not $ProjectName) {
+    $ProjectName = Get-YamlSectionValue -ConfigPath $configPath -Section "deploy" -Key "pages_project_name"
+}
+if (-not $Branch) {
+    $Branch = Get-YamlSectionValue -ConfigPath $configPath -Section "deploy" -Key "pages_branch"
+}
 
 if (-not (Test-Path "logs")) { New-Item -ItemType Directory -Path "logs" -Force | Out-Null }
 
@@ -69,8 +79,8 @@ if ($oversized.Count -gt 0) {
 Log-Msg "[PASS] All files in viewer/dist are under 25 MiB."
 
 # 4. Deploy to Cloudflare Pages
-Log-Msg "Deploying viewer/dist to Cloudflare Pages project 'namma-ml-viewer'..."
-Invoke-Native "cmd.exe" @("/c", "npx", "wrangler", "pages", "deploy", "viewer/dist", "--project-name", "namma-ml-viewer", "--branch", "main") $logFile
+Log-Msg "Deploying viewer/dist to Cloudflare Pages project '$ProjectName' (branch '$Branch')..."
+Invoke-Native "cmd.exe" @("/c", "npx", "wrangler", "pages", "deploy", "viewer/dist", "--project-name", $ProjectName, "--branch", $Branch) $logFile
 
 Set-Content -Path $doneFile -Value "DONE" -Encoding utf8
 Log-Msg "[SUCCESS] Cloudflare Pages deployment completed successfully."

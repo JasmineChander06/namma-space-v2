@@ -83,3 +83,7 @@ convention:
   handedness: right
   units: metres
   floor_y: 0.0
+deploy:
+  pages_project_name: namma-space-v2
+  pages_branch: main
+  r2_bucket_name: namma-space-v2-scene

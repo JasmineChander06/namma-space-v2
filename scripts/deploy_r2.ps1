@@ -1,11 +1,17 @@
 param(
-    [switch]$Force
+    [switch]$Force,
+    [string]$BucketName
 )
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
 
 . "$PSScriptRoot/common.ps1"
+
+$configPath = Join-Path $repoRoot "configs/default.yaml"
+if (-not $BucketName) {
+    $BucketName = Get-YamlSectionValue -ConfigPath $configPath -Section "deploy" -Key "r2_bucket_name"
+}
 
 if (-not (Test-Path "logs")) { New-Item -ItemType Directory -Path "logs" -Force | Out-Null }
 
@@ -38,7 +44,7 @@ Log-Msg "=================================================="
 Log-Msg "  STAGE 3: Cloudflare R2 Bucket & Asset Upload"
 Log-Msg "=================================================="
 
-$bucketName = "namma-ml-scene"
+# Bucket name loaded from configs/default.yaml (deploy.r2_bucket_name) unless -BucketName is passed
 
 # 1. Create bucket (ignore error if it already exists)
 Log-Msg "Creating R2 bucket '$bucketName'..."
