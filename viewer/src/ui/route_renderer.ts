@@ -1,24 +1,35 @@
 /**
  * route_renderer.ts
- * 3D floor route chevrons, continuous floor ribbon, and vertical destination light beacon.
+ * 3D floor route chevrons, thin faint centre line, and vertical destination light beacon.
  * Pre-allocated Three.js instances with zero heap allocations during the render loop.
  * Visible through splats (depthTest: false, high renderOrder, unlit opaque materials).
- * Supports forward (cyan #00e5ff) and backward (amber #FFB000) rendering simultaneously.
- * Chevrons point along direction of travel; continuous ribbon runs directly beneath.
- * Destination beacon is thin and smoothly fades out (scale & opacity) when within 3m.
+ * Supports forward (cyan #22d3ee) and backward (amber #FFB000) rendering simultaneously.
+ *
+ * Phase 15b changes:
+ *  - Forward colour: #22d3ee (spec) instead of #00e5ff
+ *  - Arc-length chevron spacing (no corner bunching), 0.5 m skip zone near destination
+ *  - Both mode: forward 0.08 m left lane, backward 0.08 m right lane
+ *    (renderOrder + 1 cm height offset to avoid z-fighting; offset clamped via isCircleBlocked)
+ *  - Wide ribbon replaced with thin faint centre line (~0.04 m, 35% opacity)
+ *  - Beacons: green at destination, amber at origin, fade within 3 m (unchanged)
+ *  - setOccupancy(occ) for lane-offset collision clamping
  */
 
 import * as THREE from "three";
 import { NavGridPoint } from "../nav/navgrid";
 import { RouteDirection } from "../nav/route_state";
+import { isCircleBlocked, OccupancyGrid } from "../collision";
 
 const MAX_CHEVRON_INSTANCES = 350;
-const CHEVRON_SPACING_M = 0.60; // 0.60 m spacing between chevrons
-const FADE_START_M = 12.0;      // full opacity up to 12 m
-const FADE_END_M = 16.0;        // completely faded beyond 16 m
-const RIBBON_HALF_WIDTH_M = 0.06; // ~0.12 m total ribbon width
+const CHEVRON_SPACING_M = 0.60;   // arc-length spacing between chevrons
+const FADE_START_M = 12.0;        // full opacity up to 12 m from player
+const FADE_END_M = 16.0;          // completely faded beyond 16 m
+const RIBBON_HALF_WIDTH_M = 0.02; // 0.04 m total (thin faint centre line)
+const BEACON_SKIP_M = 0.5;        // skip chevrons this close to destination anchor
+const LANE_OFFSET_M = 0.08;       // Both mode: 0.08 m lane offset
+const LANE_STEP_M = 0.02;         // step to try when clamping offset for blocked cells
 
-export const FORWARD_CHEVRON_COLOR = 0x00e5ff; // Cyan
+export const FORWARD_CHEVRON_COLOR = 0x22d3ee;  // Cyan #22d3ee
 export const BACKWARD_CHEVRON_COLOR = 0xffb000; // Amber #FFB000
 
 export class RouteRenderer {
@@ -38,11 +49,11 @@ export class RouteRenderer {
   private _lastProjectedProgressM = -999;
   private readonly _instanceDistAlongPath = new Float32Array(MAX_CHEVRON_INSTANCES);
 
-  // 1b. Forward Continuous Floor Ribbon (~0.12 m wide, y = 0.024)
+  // 1b. Forward thin faint centre line (~0.04 m wide, 35% opacity, y = 0.024)
   private readonly _ribbonMesh: THREE.Mesh;
   private readonly _ribbonMaterial: THREE.MeshBasicMaterial;
 
-  // 2. Return / Backward Instanced Chevrons (y = 0.032, Amber #FFB000)
+  // 2. Return / Backward Instanced Chevrons (y = 0.040, Amber #FFB000)
   private readonly _returnChevronMesh: THREE.InstancedMesh;
   private readonly _returnChevronMaterial: THREE.MeshBasicMaterial;
   private readonly _returnBaseColor = new THREE.Color(BACKWARD_CHEVRON_COLOR);
@@ -53,7 +64,7 @@ export class RouteRenderer {
   private _returnLastProjectedProgressM = -999;
   private readonly _returnInstanceDistAlongPath = new Float32Array(MAX_CHEVRON_INSTANCES);
 
-  // 2b. Return Continuous Floor Ribbon (~0.12 m wide, y = 0.026)
+  // 2b. Return thin faint centre line (~0.04 m wide, 35% opacity, y = 0.026)
   private readonly _returnRibbonMesh: THREE.Mesh;
   private readonly _returnRibbonMaterial: THREE.MeshBasicMaterial;
 
@@ -75,11 +86,17 @@ export class RouteRenderer {
   private readonly _dummy = new THREE.Object3D();
   private readonly _tempColor = new THREE.Color();
 
+  // Current direction mode (needed for lane offsets during rebuild)
+  private _visibleDir: "forward" | "backward" | "both" = "forward";
+
+  // Occupancy grid for lane-offset clamping
+  private _occupancy: OccupancyGrid | null = null;
+
   constructor() {
     this.group = new THREE.Group();
     this.group.name = "route_renderer_group";
 
-    // Build Chevron 2D Arrow Geometry in XZ plane (slightly larger, unlit)
+    // Build Chevron 2D Arrow Geometry in XZ plane
     // Tip at (0, 0, -0.12), wings at (-0.085, 0, 0.075) and (0.085, 0, 0.075), notch at (0, 0, 0.025)
     const positions = new Float32Array([
       // Left triangle: tip, left wing, notch
@@ -121,11 +138,11 @@ export class RouteRenderer {
       this._chevronMesh.instanceColor.needsUpdate = true;
     }
 
-    // 1b. Forward continuous floor ribbon (~0.12 m wide, renderOrder 9997)
+    // 1b. Forward thin faint centre line (0.04 m wide, 35% opacity, renderOrder 9997)
     this._ribbonMaterial = new THREE.MeshBasicMaterial({
       color: FORWARD_CHEVRON_COLOR,
-      transparent: false,
-      opacity: 1.0,
+      transparent: true,
+      opacity: 0.35,
       depthTest: false,
       side: THREE.DoubleSide,
     });
@@ -135,7 +152,7 @@ export class RouteRenderer {
     this._ribbonMesh.visible = false;
     this.group.add(this._ribbonMesh);
 
-    // 2. Return chevrons mesh (Amber #FFB000, unlit, opaque, renderOrder 9999)
+    // 2. Return chevrons mesh (Amber #FFB000, unlit, opaque, renderOrder 9998)
     this._returnChevronMaterial = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: false,
@@ -148,7 +165,7 @@ export class RouteRenderer {
       this._returnChevronMaterial,
       MAX_CHEVRON_INSTANCES
     );
-    this._returnChevronMesh.renderOrder = 9999;
+    this._returnChevronMesh.renderOrder = 9998;
     this._returnChevronMesh.frustumCulled = false;
     this._returnChevronMesh.count = 0;
     this.group.add(this._returnChevronMesh);
@@ -160,16 +177,16 @@ export class RouteRenderer {
       this._returnChevronMesh.instanceColor.needsUpdate = true;
     }
 
-    // 2b. Return continuous floor ribbon (~0.12 m wide, renderOrder 9997)
+    // 2b. Return thin faint centre line (0.04 m wide, 35% opacity, renderOrder 9996)
     this._returnRibbonMaterial = new THREE.MeshBasicMaterial({
       color: BACKWARD_CHEVRON_COLOR,
-      transparent: false,
-      opacity: 1.0,
+      transparent: true,
+      opacity: 0.35,
       depthTest: false,
       side: THREE.DoubleSide,
     });
     this._returnRibbonMesh = new THREE.Mesh(new THREE.BufferGeometry(), this._returnRibbonMaterial);
-    this._returnRibbonMesh.renderOrder = 9997;
+    this._returnRibbonMesh.renderOrder = 9996;
     this._returnRibbonMesh.frustumCulled = false;
     this._returnRibbonMesh.visible = false;
     this.group.add(this._returnRibbonMesh);
@@ -237,6 +254,8 @@ export class RouteRenderer {
     this.group.add(this._returnBeaconGroup);
   }
 
+  // ─── Getters ─────────────────────────────────────────────────────────────
+
   get isVisible(): boolean {
     return this.isForwardVisible || this.isReturnVisible;
   }
@@ -273,6 +292,24 @@ export class RouteRenderer {
     return this._returnRibbonMaterial;
   }
 
+  // ─── Public API ───────────────────────────────────────────────────────────
+
+  /**
+   * Provide the occupancy grid so lane offsets in Both mode can be clamped
+   * to avoid blocked cells.
+   */
+  setOccupancy(occ: OccupancyGrid | null): void {
+    this._occupancy = occ;
+    if (this._visibleDir === "both") {
+      if (this._pathPoints.length >= 2 && this._destinationAnchor) {
+        this._activeCount = this._buildChevrons(this._pathPoints, this._destinationAnchor, false);
+      }
+      if (this._returnPathPoints.length >= 2 && this._returnDestinationAnchor) {
+        this._returnActiveCount = this._buildChevrons(this._returnPathPoints, this._returnDestinationAnchor, true);
+      }
+    }
+  }
+
   /**
    * Sets transparency and depthTest configuration for A/B testing.
    */
@@ -290,8 +327,8 @@ export class RouteRenderer {
       this._returnRibbonMaterial.transparent = opts.transparent;
       this._chevronMaterial.opacity = opts.transparent ? 0.90 : 1.0;
       this._returnChevronMaterial.opacity = opts.transparent ? 0.90 : 1.0;
-      this._ribbonMaterial.opacity = opts.transparent ? 0.85 : 1.0;
-      this._returnRibbonMaterial.opacity = opts.transparent ? 0.85 : 1.0;
+      this._ribbonMaterial.opacity = opts.transparent ? 0.35 : 1.0;
+      this._returnRibbonMaterial.opacity = opts.transparent ? 0.35 : 1.0;
     }
     if (opts.chevronsTransparent !== undefined) {
       this._chevronMaterial.transparent = opts.chevronsTransparent;
@@ -302,8 +339,8 @@ export class RouteRenderer {
     if (opts.ribbonTransparent !== undefined) {
       this._ribbonMaterial.transparent = opts.ribbonTransparent;
       this._returnRibbonMaterial.transparent = opts.ribbonTransparent;
-      this._ribbonMaterial.opacity = opts.ribbonTransparent ? 0.85 : 1.0;
-      this._returnRibbonMaterial.opacity = opts.ribbonTransparent ? 0.85 : 1.0;
+      this._ribbonMaterial.opacity = opts.ribbonTransparent ? 0.35 : 1.0;
+      this._returnRibbonMaterial.opacity = opts.ribbonTransparent ? 0.35 : 1.0;
     }
     if (opts.chevronsDepthTest !== undefined) {
       this._chevronMaterial.depthTest = opts.chevronsDepthTest;
@@ -321,8 +358,21 @@ export class RouteRenderer {
 
   /**
    * Sets visibility of forward and backward route meshes, ribbons, and beacons.
+   * Also stores the direction so chevron layout can apply lane offsets.
    */
   setVisibleDirection(dir: "forward" | "backward" | "both"): void {
+    const prevDir = this._visibleDir;
+    this._visibleDir = dir;
+
+    if (prevDir !== dir) {
+      if (this._pathPoints.length >= 2 && this._destinationAnchor) {
+        this._activeCount = this._buildChevrons(this._pathPoints, this._destinationAnchor, false);
+      }
+      if (this._returnPathPoints.length >= 2 && this._returnDestinationAnchor) {
+        this._returnActiveCount = this._buildChevrons(this._returnPathPoints, this._returnDestinationAnchor, true);
+      }
+    }
+
     if (dir === "forward") {
       this._chevronMesh.visible = this._activeCount > 0;
       this._ribbonMesh.visible = this._activeCount > 0;
@@ -349,8 +399,8 @@ export class RouteRenderer {
   }
 
   /**
-   * Builds continuous ribbon geometry under chevrons along path.
-   * Total width is 2 * halfWidth (~0.12 m).
+   * Builds the thin centre-line ribbon geometry.
+   * Total width is 2 * halfWidth (~0.04 m at default RIBBON_HALF_WIDTH_M = 0.02).
    */
   private buildRibbonGeometry(path: NavGridPoint[], floorY: number, halfWidth = RIBBON_HALF_WIDTH_M): THREE.BufferGeometry {
     const geo = new THREE.BufferGeometry();
@@ -386,13 +436,11 @@ export class RouteRenderer {
       }
 
       const p = path[i];
-      // Left vertex
       const idxLeft = i * 2;
       positions[idxLeft * 3] = p.x + nx * halfWidth;
       positions[idxLeft * 3 + 1] = floorY;
       positions[idxLeft * 3 + 2] = p.z + nz * halfWidth;
 
-      // Right vertex
       const idxRight = i * 2 + 1;
       positions[idxRight * 3] = p.x - nx * halfWidth;
       positions[idxRight * 3 + 1] = floorY;
@@ -405,13 +453,9 @@ export class RouteRenderer {
       const v1 = i * 2 + 1;
       const v2 = (i + 1) * 2;
       const v3 = (i + 1) * 2 + 1;
-
-      // Triangle 1: v0, v1, v2
       indices[ptr++] = v0;
       indices[ptr++] = v1;
       indices[ptr++] = v2;
-
-      // Triangle 2: v1, v3, v2
       indices[ptr++] = v1;
       indices[ptr++] = v3;
       indices[ptr++] = v2;
@@ -425,6 +469,7 @@ export class RouteRenderer {
 
   /**
    * Sets route points and destination anchor for forward or backward direction.
+   * Rebuilds chevrons and centre-line ribbon.
    */
   setRoute(
     path: NavGridPoint[] | null,
@@ -441,12 +486,10 @@ export class RouteRenderer {
       this._returnDestinationAnchor = anchor;
       this._returnBeaconGroup.position.set(anchor.x, 0, anchor.z);
       this._returnBeaconGroup.visible = true;
-      this._returnActiveCount = this.layoutChevrons(
+      this._returnActiveCount = this._buildChevrons(
         path,
-        this._returnChevronMesh,
-        this._returnBaseColor,
-        this._returnInstanceDistAlongPath,
-        0.032
+        anchor,
+        true /* isReturn */
       );
       this._returnRibbonMesh.geometry.dispose();
       this._returnRibbonMesh.geometry = this.buildRibbonGeometry(path, 0.026);
@@ -457,12 +500,10 @@ export class RouteRenderer {
       this._destinationAnchor = anchor;
       this._beaconGroup.position.set(anchor.x, 0, anchor.z);
       this._beaconGroup.visible = true;
-      this._activeCount = this.layoutChevrons(
+      this._activeCount = this._buildChevrons(
         path,
-        this._chevronMesh,
-        this._baseColor,
-        this._instanceDistAlongPath,
-        0.030
+        anchor,
+        false /* isReturn */
       );
       this._ribbonMesh.geometry.dispose();
       this._ribbonMesh.geometry = this.buildRibbonGeometry(path, 0.024);
@@ -523,18 +564,60 @@ export class RouteRenderer {
     this.update(progressM, performance.now());
   }
 
+  // ─── Private helpers ──────────────────────────────────────────────────────
+
   /**
-   * Lays out chevrons along path with consistent ~0.60 m spacing pointing in direction of travel.
+   * Computes lane offset for Both mode.
+   * Forward lane is offset left, backward lane is offset right of forward centreline.
+   * (Each travels in its own left lane: perp = left of travel).
+   * Clamps via isCircleBlocked to ensure the offset point is walkable.
+   * Returns [offsetX, offsetZ].
    */
-  private layoutChevrons(
+  private _computeLaneOffset(
+    cx: number,
+    cz: number,
+    perpX: number,
+    perpZ: number
+  ): [number, number] {
+    if (!this._occupancy) {
+      return [cx + perpX * LANE_OFFSET_M, cz + perpZ * LANE_OFFSET_M];
+    }
+
+    let offset = LANE_OFFSET_M;
+    while (offset > 0.001) {
+      const ox = cx + perpX * offset;
+      const oz = cz + perpZ * offset;
+      if (!isCircleBlocked(this._occupancy, ox, oz, 0.01)) {
+        return [ox, oz];
+      }
+      offset -= LANE_STEP_M;
+    }
+    // Fully blocked — fall back to centreline
+    return [cx, cz];
+  }
+
+  /**
+   * Lays out chevrons along path using arc-length spacing.
+   * - First chevron at CHEVRON_SPACING_M from start along arc
+   * - Skips chevrons within BEACON_SKIP_M of destination anchor
+   * - Both mode: applies lane offset (forward left, backward right: 0.16 m apart)
+   * - Forward y = 0.030 (renderOrder 9999), backward y = 0.040 (renderOrder 9998)
+   */
+  private _buildChevrons(
     path: NavGridPoint[],
-    mesh: THREE.InstancedMesh,
-    color: THREE.Color,
-    distBuffer: Float32Array,
-    floorY: number
+    anchor: NavGridPoint,
+    isReturn: boolean
   ): number {
+    const mesh = isReturn ? this._returnChevronMesh : this._chevronMesh;
+    const color = isReturn ? this._returnBaseColor : this._baseColor;
+    const distBuffer = isReturn ? this._returnInstanceDistAlongPath : this._instanceDistAlongPath;
+    // Forward 0.030, backward 0.040 (1 cm higher → no z-fight in Both mode)
+    const floorY = isReturn ? 0.040 : 0.030;
+
+    const isBothMode = this._visibleDir === "both";
     let instanceIdx = 0;
-    let accumulatedDistM = 0;
+    let arcLen = 0;
+    let nextEmitDist = CHEVRON_SPACING_M;
 
     for (let seg = 0; seg < path.length - 1; seg++) {
       const p1 = path[seg];
@@ -546,32 +629,49 @@ export class RouteRenderer {
 
       const dirX = dx / segLen;
       const dirZ = dz / segLen;
-      // Chevron tip points along direction of travel: (dirX, dirZ)
+      // Perpendicular to direction of travel (left of travel: (-dirZ, dirX))
+      const perpX = -dirZ;
+      const perpZ = dirX;
+
+      // Yaw: tip of chevron points along travel direction (dirX, dirZ)
       const yaw = Math.atan2(-dirX, -dirZ);
 
-      const numSteps = Math.max(1, Math.floor(segLen / CHEVRON_SPACING_M));
-
-      for (let s = 0; s < numSteps; s++) {
+      // Walk segment and emit chevrons at arc-length intervals
+      let distIntoSeg = nextEmitDist - arcLen;
+      while (distIntoSeg <= segLen) {
         if (instanceIdx >= MAX_CHEVRON_INSTANCES) break;
 
-        const t = (s + 0.5) / numSteps;
-        const x = p1.x + t * dx;
-        const z = p1.z + t * dz;
-        const distAlong = accumulatedDistM + t * segLen;
+        const t = distIntoSeg / segLen;
+        let cx = p1.x + t * dx;
+        let cz = p1.z + t * dz;
 
-        this._dummy.position.set(x, floorY, z);
-        this._dummy.rotation.set(0, yaw, 0);
-        this._dummy.scale.set(1, 1, 1);
-        this._dummy.updateMatrix();
+        // Skip chevron near destination anchor
+        const dToAnchor = Math.hypot(cx - anchor.x, cz - anchor.z);
+        if (dToAnchor >= BEACON_SKIP_M) {
+          // Apply lane offset in Both mode
+          let fx = cx;
+          let fz = cz;
+          if (isBothMode) {
+            [fx, fz] = this._computeLaneOffset(cx, cz, perpX, perpZ);
+          }
 
-        mesh.setMatrixAt(instanceIdx, this._dummy.matrix);
-        mesh.setColorAt(instanceIdx, color);
-        distBuffer[instanceIdx] = distAlong;
+          const distAlong = arcLen + distIntoSeg;
+          this._dummy.position.set(fx, floorY, fz);
+          this._dummy.rotation.set(0, yaw, 0);
+          this._dummy.scale.set(1, 1, 1);
+          this._dummy.updateMatrix();
 
-        instanceIdx++;
+          mesh.setMatrixAt(instanceIdx, this._dummy.matrix);
+          mesh.setColorAt(instanceIdx, color);
+          distBuffer[instanceIdx] = distAlong;
+          instanceIdx++;
+        }
+
+        nextEmitDist += CHEVRON_SPACING_M;
+        distIntoSeg = nextEmitDist - arcLen;
       }
 
-      accumulatedDistM += segLen;
+      arcLen += segLen;
       if (instanceIdx >= MAX_CHEVRON_INSTANCES) break;
     }
 

@@ -1056,6 +1056,7 @@ async function loadScene() {
       currentOccupancy = occData as OccupancyGrid;
       controls.setGrid(currentOccupancy);
       minimap.setGrid(currentOccupancy);
+      routeRenderer.setOccupancy(currentOccupancy);
       console.log(
         `[Viewer] Occupancy grid loaded: ${occData.width}x${occData.height} cells, ` +
         `cell_size=${occData.cell_size}m, origin=[${occData.origin.join(", ")}], ` +
@@ -1357,6 +1358,68 @@ async function loadScene() {
       setTimeout(() => {
         (window as any).__runRouteVisualsTest();
       }, 1500);
+    }
+
+    // Phase 15b: Forward / Backward / Both same-pose screenshots & F3 telemetry
+    (window as any).__runRouteArrowScreenshots = async (tag: "before" | "after") => {
+      const targetPOI = activePOIs.find((p) => p.name === "bench") || activePOIs[0];
+      if (!targetPOI || !navController) return;
+
+      const pose: [number, number, number, number, number] = [1.771, 1.45, 3.523, 0.45, -0.25];
+      const save = async (name: string, payload: { data?: string; json?: unknown }) => {
+        await fetch("/api/save-screenshot", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, ...payload }),
+        });
+      };
+
+      // 1. Plan forward from spawn (1.771, 3.523) -> bench
+      controls.teleportTo(...pose);
+      navController.startNavigation(targetPOI);
+      // Plan return from bench -> spawn so return path exists without changing camera origin
+      navController.planReturnRoute({ x: targetPOI.anchor.x, z: targetPOI.anchor.z });
+
+      // Forward
+      navController.setDirectionMode("forward");
+      controls.teleportTo(...pose);
+      await new Promise((r) => setTimeout(r, 400));
+      renderer.render(scene, camera);
+      await save(`${tag}_forward.png`, { data: renderer.domElement.toDataURL("image/png") });
+
+      // Backward
+      navController.setDirectionMode("backward");
+      controls.teleportTo(...pose);
+      await new Promise((r) => setTimeout(r, 400));
+      renderer.render(scene, camera);
+      await save(`${tag}_backward.png`, { data: renderer.domElement.toDataURL("image/png") });
+
+      // Both
+      navController.setDirectionMode("both");
+      controls.teleportTo(...pose);
+      await new Promise((r) => setTimeout(r, 400));
+      renderer.render(scene, camera);
+      await save(`${tag}_both.png`, { data: renderer.domElement.toDataURL("image/png") });
+
+      // Wait briefly to sample fresh FPS under Both rendering
+      await new Promise((r) => setTimeout(r, 700));
+      await save(`telemetry_${tag}.json`, {
+        json: {
+          tag,
+          fps: currentFps,
+          frameTimeMs: currentFrameTimeMs,
+          splats: loadedSplatsCount,
+          quality: QUALITY_PRESETS[activeQualityTier].label,
+          timestamp: new Date().toISOString(),
+        },
+      });
+      console.log(`[ArrowBench] Captured ${tag}_forward/backward/both and telemetry_${tag}.json`);
+    };
+
+    if (window.location.search.includes("arrowBench=before")) {
+      setTimeout(() => (window as any).__runRouteArrowScreenshots("before"), 1800);
+    } else if (window.location.search.includes("arrowBench=after")) {
+      setTimeout(() => (window as any).__runRouteArrowScreenshots("after"), 1800);
     }
   }
 }

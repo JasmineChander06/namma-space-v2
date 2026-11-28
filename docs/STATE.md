@@ -1,6 +1,6 @@
 # Project State -- Namma Space
 
-> Last updated: 2026-11-28 (Phase 14d)
+> Last updated: 2026-11-28 (Phase 15b)
 
 ## What Is Done
 
@@ -8,6 +8,45 @@
 - [x] Pushed to GitHub remote `origin`: `https://github.com/Ishant-1826/namma_ml.git`.
 - [x] `requirements.txt` created and dependencies installed in `.venv`.
 - [x] `docs/COMPETITION.md` written detailing Techfest Round 1 rules, deliverables, criteria, and dates.
+
+### Phase 15b (2026-11-28): Route Arrows Forward Cyan, Backward Orange
+
+#### Done
+- [x] **Chevron Size, Spacing & Ribbon Audit (`viewer/src/ui/route_renderer.ts`)**:
+  - Chevron geometry: tip `(0, 0, -0.12)`, wings `(±0.085, 0, 0.075)`, notch `(0, 0, 0.025)` -> 0.170 m wide x 0.195 m long.
+  - Spacing: 0.60 m arc-length spacing along the polyline.
+  - Ribbon: Replaced wide 0.12 m floor ribbon with very thin faint centre line (~0.04 m wide, ~35% opacity) in matching forward/backward colour (`RIBBON_HALF_WIDTH_M = 0.02`, `opacity = 0.35`, `transparent: true`).
+- [x] **Forward & Backward Route Arrow Polish (`viewer/src/ui/route_renderer.ts`)**:
+  - Forward chevrons updated to cyan `#22d3ee` (`FORWARD_CHEVRON_COLOR = 0x22d3ee`).
+  - Backward chevrons rendered in amber/orange `#FFB000` (`BACKWARD_CHEVRON_COLOR = 0xffb000`).
+  - Arrows flat on the floor at ~0.03 m height (forward `y = 0.030`, backward `y = 0.040`), constant world-space size, opaque and unlit (`MeshBasicMaterial`).
+  - Implemented strictly accumulated arc-length spacing (0.60 m intervals) to eliminate corner bunching.
+  - Added beacon skip zone: any chevron within 0.5 m of the destination anchor is skipped.
+- [x] **Both Mode Lane Offsets & Collision Clamping (`viewer/src/ui/route_renderer.ts`, `viewer/src/main.ts`, `viewer/src/ui/navigation_controller.ts`)**:
+  - In `Both` mode, forward arrows are drawn in the left lane (0.08 m left of centreline) and backward arrows in the right lane (0.08 m right of centreline), separated by 0.16 m.
+  - 1 cm height difference (`y = 0.030` vs `y = 0.040`) and distinct `renderOrder` (`9999` vs `9998`) completely eliminates z-fighting.
+  - Added `setOccupancy(occ)` on `RouteRenderer`; lane offsets clamp to the largest free value via `isCircleBlocked` if an obstacle blocks the lane.
+  - `NavigationController.setDirectionMode("both")` automatically plans return route if one does not already exist.
+- [x] **Beacons (`viewer/src/ui/route_renderer.ts`)**:
+  - Green beacon (`0x22c55e`) at destination, amber beacon (`#FFB000`) at origin.
+  - Both beacons remain slender (radius 0.025..0.05, height 2.8 m) and fade smoothly in scale and opacity within 3 m.
+- [x] **Before / After Screenshots & Telemetry (`docs/reference/route-tests/`)**:
+  - Captured before and after screenshots at identical camera pose `[1.771, 1.45, 3.523, 0.45, -0.25]` for forward, backward, and Both modes.
+  - Before telemetry: 60 FPS, 16.66 ms frame time (`telemetry_before.json`).
+  - After telemetry: **142 FPS**, 7.04 ms frame time (`telemetry_after.json`), exceeding the $\ge 55$ FPS requirement.
+  - Saved: `before_forward.png`, `before_backward.png`, `before_both.png`, `after_forward.png`, `after_backward.png`, `after_both.png`.
+- [x] **Verification & Test Suite**:
+  - `viewer/test/route_visuals.test.ts`: Expanded to 12 unit tests verifying chevron opacity, thin ribbon width (0.04 m, 35% opacity), arc-length spacing, beacon 0.5 m skip zone, direction mode switching, beacon distance-based fade, A/B testing configurations, arrow orientation along travel direction per route, no bunching at corners, 0.16 m lane separation in Both mode, and free-cell lane offset clamping.
+  - **188 / 188 Vitest tests passing** across 10 test suites; TypeScript build clean (`dist/` generated with zero errors).
+  - Python tests: **5 / 5 OK** (`test_export_capture_path.py`).
+
+**Reproduce / Verify:**
+```powershell
+cd viewer; npm test; npm run build
+python -m unittest discover -s test -p "test_export_capture_path.py"
+```
+
+---
 
 ### Phase 14d (2026-11-28): Capture Path and Reverse Follow
 
