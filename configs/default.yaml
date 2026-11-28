@@ -78,6 +78,14 @@ occupancy:
   inflation_m: 0.12
   player_radius_m: 0.08
   unknown_ok_radius_m: 0.30
+capture_path:
+  pass_split: 201
+  height_tolerance_m: 0.40
+  smooth_window: 7
+  min_step_m: 0.05
+  rdp_epsilon_m: 0.35
+  sample_step_m: 0.05
+  player_radius_m: 0.08
 convention:
   up: Y
   handedness: right

@@ -2051,6 +2051,168 @@ html, body {
   transform: scale(0.96);
 }
 
+/* =========================================================
+   Phase 14d: Capture Path Panel
+   ========================================================= */
+
+.capture-path-panel {
+  position: fixed;
+  bottom: 88px;
+  left: 16px;
+  z-index: 1600;
+  pointer-events: auto;
+  font-family: system-ui, sans-serif;
+}
+
+.cp-card {
+  background: rgba(10, 12, 20, 0.90);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 10px;
+  padding: 10px 12px 8px;
+  min-width: 230px;
+  max-width: 310px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.cp-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.cp-icon {
+  font-size: 14px;
+}
+
+.cp-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2e8f0;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.cp-status-row {
+  margin-bottom: 4px;
+}
+
+.cp-status-text {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.cp-leg-row {
+  margin-bottom: 4px;
+}
+
+.cp-leg-text {
+  font-size: 10.5px;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cp-progress-track {
+  height: 3px;
+  background: rgba(255, 255, 255, 0.10);
+  border-radius: 2px;
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+
+.cp-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #00e5ff, #22c55e);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+.cp-actions-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.btn-cp {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border: none;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.btn-cp-fwd {
+  background: rgba(0, 229, 255, 0.18);
+  color: #00e5ff;
+  border: 1px solid rgba(0, 229, 255, 0.35);
+}
+
+.btn-cp-fwd:hover {
+  background: rgba(0, 229, 255, 0.28);
+}
+
+.btn-cp-rev {
+  background: rgba(255, 176, 0, 0.18);
+  color: #ffb000;
+  border: 1px solid rgba(255, 176, 0, 0.35);
+}
+
+.btn-cp-rev:hover {
+  background: rgba(255, 176, 0, 0.28);
+}
+
+.btn-cp-clear {
+  background: rgba(100, 116, 139, 0.15);
+  color: #94a3b8;
+  border: 1px solid rgba(100, 116, 139, 0.25);
+}
+
+.btn-cp-clear:hover {
+  background: rgba(100, 116, 139, 0.25);
+}
+
+.cp-gaze-row {
+  margin-top: 2px;
+}
+
+.btn-cp-gaze {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-size: 10.5px;
+  color: #64748b;
+  transition: color 0.15s;
+}
+
+.btn-cp-gaze:hover {
+  color: #cbd5e1;
+}
+
+.cp-arrival-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  background: rgba(34, 197, 94, 0.15);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  border-radius: 6px;
+  font-size: 11px;
+  color: #22c55e;
+  font-weight: 600;
+}
+
 
 
 

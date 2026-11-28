@@ -1,6 +1,6 @@
 # Project State -- Namma Space
 
-> Last updated: 2026-11-28 (Phase 15)
+> Last updated: 2026-11-28 (Phase 14d)
 
 ## What Is Done
 
@@ -8,6 +8,35 @@
 - [x] Pushed to GitHub remote `origin`: `https://github.com/Ishant-1826/namma_ml.git`.
 - [x] `requirements.txt` created and dependencies installed in `.venv`.
 - [x] `docs/COMPETITION.md` written detailing Techfest Round 1 rules, deliverables, criteria, and dates.
+
+### Phase 14d (2026-11-28): Capture Path and Reverse Follow
+
+#### Done
+- [x] **Aligned Camera Pose Convention & Config (`configs/default.yaml`, `scripts/export_capture_path.py`)**:
+  - Identified aligned poses source: `data/<scene>/colmap_aligned/transforms.json` (Nerfstudio OpenGL c2w, Y-up metric frame, floor `y = 0`), Pass 1 eye-level frames (`<= pass_split`, default `201`).
+  - Added `capture_path:` section to `configs/default.yaml` (`pass_split: 201`, `smooth_window: 7`, `min_step_m: 0.05`, `rdp_epsilon_m: 0.35`, `sample_step_m: 0.05`, `player_radius_m: 0.08`).
+  - Implemented `scripts/export_capture_path.py` (`argparse` CLI, ASCII-only output, matplotlib-only map rendering): smooths `(x, z)`, deduplicates, detects corners via Ramer-Douglas-Peucker (`A, B, C, D, ...`), computes viewer yaw headings (`atan2(-dx, -dz)`), validates 5 cm samples against `occupancy.json` (`is_point_blocked` & `is_circle_blocked`), and repairs blocked stretches via 8-connected A\* + 5 cm circle-verified string pulling.
+- [x] **Viewer Capture Path Module, Panel & Renderer (`viewer/src/nav/capture_path.ts`, `viewer/src/ui/capture_path_panel.ts`, `viewer/src/ui/capture_path_renderer.ts`, `viewer/src/main.ts`, `viewer/index.html`)**:
+  - Pure TS `CapturePathController` supporting `forward` (`A -> D`) and exact `reverse` (`D -> A`), mid-path nearest-point snap, leg transitions (`Leg B to C`), per-leg and total distance/ETA, auto-advance on arrival, `Follow Route (G)` pause/resume across legs, `C` clear, and optional `"Keep capture gaze"` toggle (default OFF; camera looks in original forward capture heading during reverse auto-walk).
+  - `CapturePathRenderer` reuses `RouteRenderer` (forward cyan, reverse amber, `Both` mode) with lettered `THREE.Sprite` waypoint markers (`A, B, C, D`).
+  - Audited free keys in key table and bound **`X`** (Follow capture path forward) and **`Y`** (Follow capture path in reverse); updated controls modal (`Phase 14d`) in `viewer/index.html`.
+  - Added DEV hook `window.__nav.capturePath("forward" | "backward")`.
+- [x] **Verification & Tests**:
+  - `python test/test_export_capture_path.py -v`: **5 / 5 OK** (CLI `--help`, RDP corner detection, viewer yaw sign, synthetic obstacle A\* repair to 100% circle-free, end-to-end synthetic `transforms.json` + real `occupancy.json`).
+  - `viewer/test/capture_path.test.ts` (10 tests): **183 / 183 Vitest tests passing** across 10 test suites; `npm run build` clean.
+
+**Reproduce / Verify:**
+```powershell
+python test/test_export_capture_path.py -v
+cd viewer; npm test; npm run build
+# When data/home/colmap_aligned/transforms.json is present:
+python scripts/export_capture_path.py --scene home
+```
+
+**Known Issues / TODOs (Phase 14d):**
+- `data/home/colmap_aligned/transforms.json` is gitignored and absent locally, so real-scene `viewer/public/scene/capture_path.json` and `docs/capture_path_map.png` generation awaits running `python scripts/export_capture_path.py --scene home` against the aligned poses.
+
+---
 
 ### Phase 15 (2026-11-28): Route Visual Polish
 
@@ -215,9 +244,11 @@ npx vite-node ../scripts/eval_backward.ts
 | `B` | `main.ts` keydown | Toggle minimap |
 | `L` | `main.ts` -> `poiOverlay.toggleLabels()` | Toggle POI labels |
 | `P` | `main.ts` -> `poiAuthoring.toggle()` | Toggle POI authoring mode |
-| `G` | `main.ts` -> `navController.toggleAutoWalk()` | Toggle auto-walk (follows active route; in Both mode, follows last planned) |
-| `C` | `main.ts` -> `navController.clearRoute()` | Clear active route (clears both forward and return routes) |
+| `G` | `main.ts` -> `navController.toggleAutoWalk()` / `capturePathCtrl.toggleAutoWalk()` | Toggle auto-walk (follows active route or capture path across legs) |
+| `C` | `main.ts` -> `navController.clearRoute()` & `capturePathCtrl.clear()` | Clear active route & capture path |
 | `K` | `main.ts` -> `navController.planReturn()` | Plan return route (amber path to origin/spawn) |
+| `X` | `main.ts` -> `_startCaptureFollow("forward")` | Follow original capture path forward (`A -> D`, cyan) |
+| `Y` | `main.ts` -> `_startCaptureFollow("reverse")` | Follow original capture path in reverse (`D -> A`, amber) |
 | `T` | `main.ts` -> `navController.toggleBreadcrumbs()` | Toggle breadcrumb trail (dotted line) |
 | `Hold V` | `controls.ts` -> `controls.setLookBack(true/false)` | Look back 180° (smooth ~0.25 s yaw rotation while held) |
 | `O` | `main.ts` -> `navController.toggleDebugOverlay()` | Toggle navigation debug overlay |
