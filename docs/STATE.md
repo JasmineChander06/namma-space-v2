@@ -1,6 +1,6 @@
 # Project State -- Namma Space
 
-> Last updated: 2026-11-29 (Phase 14e)
+> Last updated: 2026-11-29 (Phase 15c)
 
 ## What Is Done
 
@@ -8,6 +8,33 @@
 - [x] Pushed to GitHub remote `origin`: `https://github.com/Ishant-1826/namma_ml.git`.
 - [x] `requirements.txt` created and dependencies installed in `.venv`.
 - [x] `docs/COMPETITION.md` written detailing Techfest Round 1 rules, deliverables, criteria, and dates.
+
+### Phase 15c (2026-11-29): Restore Beacon and Arrow Look from 0effa97
+
+#### Done
+- [x] **Restored `viewer/src/ui/route_renderer.ts` to Phase 14b (commit `0effa97`) visual parameters**:
+  - **Beacon**: Outer cylinder radius restored to `(0.08, 0.16, 2.8)`, inner core to `(0.025, 0.04, 2.8)`.
+    - Removed proximity fade and scale-down. Beacon is constant world-space size; it grows on screen as the user approaches the destination. The breathing pulse (`0.45 + 0.15 * sin(t)`) remains.
+    - Forward beacon green `#22c55e` with mint core `#a7f3d0`; return beacon amber `#FFB000` with warm-yellow core `#fef08a`.
+  - **Chevrons**: Geometry tip `(0, 0, -0.09)`, wings `(±0.065, 0, 0.065)`, notch `(0, 0, 0.02)` → 0.130 m wide × 0.155 m long.
+    - Spacing: `0.20 m` per-segment (`Math.max(1, floor(segLen / 0.20))` evenly distributed across segment).
+    - Material: `transparent: true, opacity: 0.90, depthTest: false`.
+    - Forward colour: `#00e5ff` (brighter cyan, as in 0effa97); backward: `#FFB000`.
+    - Both routes `renderOrder = 9999`.
+    - Forward `y = 0.030`, return `y = 0.032`.
+    - No beacon skip zone — chevron chain runs directly to the destination anchor.
+  - **Removed**: floor ribbon (`_ribbonMesh`, `_returnRibbonMesh`, `buildRibbonGeometry`), lane offset logic (`_computeLaneOffset`, `LANE_OFFSET_M`), `BEACON_SKIP_M`.
+  - **Both mode**: Both routes still rendered simultaneously on the shared centreline (no lane offsets).
+  - **Stubs kept**: `setOccupancy()` (no-op) and `setMaterialConfig()` (opacity/depthTest switching still works) for `main.ts` bench-runner compatibility.
+- [x] **Tests (`viewer/test/route_visuals.test.ts`)**: Updated to 13 tests asserting 0effa97 dimensions; removed Phase 15 fade/ribbon/lane-offset assertions. **180 / 180 tests passing**.
+- [x] **Build**: TypeScript + Vite build clean (zero errors).
+
+**Reproduce / Verify:**
+```powershell
+cd viewer; npm test; npm run build
+```
+
+---
 
 ### Phase 15b (2026-11-28): Route Arrows Forward Cyan, Backward Orange
 
