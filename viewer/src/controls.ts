@@ -240,6 +240,10 @@ export class FirstPersonControls {
   };
 
   private _isLocked = false;
+  private _lookBackActive = false;
+  private _lookBackYawOffset = 0;
+  private readonly _lookBackEuler = new THREE.Euler(0, 0, 0, "YXZ");
+  private readonly _lookBackSpeed = Math.PI / 0.25; // 180 deg in 0.25 s
   public onLockChange?: (locked: boolean) => void;
   public onHeadBobChange?: (enabled: boolean) => void;
   public onWalkableLimitChange?: (enabled: boolean) => void;
@@ -309,7 +313,8 @@ export class FirstPersonControls {
       this._euler.x -= movementY * this.lookSensitivity;
       this._euler.x = clampPitch(this._euler.x, this.pitchLimitDeg);
 
-      this.camera.quaternion.setFromEuler(this._euler);
+      this._lookBackEuler.set(this._euler.x, this._euler.y + this._lookBackYawOffset, 0, "YXZ");
+      this.camera.quaternion.setFromEuler(this._lookBackEuler);
     };
 
     // Keyboard inputs
@@ -471,7 +476,9 @@ export class FirstPersonControls {
         this._euler.y -= deltaX * this.touchLookSensitivity;
         this._euler.x -= deltaY * this.touchLookSensitivity;
         this._euler.x = clampPitch(this._euler.x, this.pitchLimitDeg);
-        this.camera.quaternion.setFromEuler(this._euler);
+
+        this._lookBackEuler.set(this._euler.x, this._euler.y + this._lookBackYawOffset, 0, "YXZ");
+        this.camera.quaternion.setFromEuler(this._lookBackEuler);
       }
     };
 
@@ -513,13 +520,17 @@ export class FirstPersonControls {
     };
 
     // Add listeners
-    document.addEventListener("mousemove", this._onMouseMove, false);
-    window.addEventListener("keydown", this._onKeyDown, false);
-    window.addEventListener("keyup", this._onKeyUp, false);
-    document.addEventListener("pointerlockchange", this._onPointerLockChange, false);
-    window.addEventListener("blur", this._onWindowBlur, false);
+    if (typeof document !== "undefined") {
+      document.addEventListener("mousemove", this._onMouseMove, false);
+      document.addEventListener("pointerlockchange", this._onPointerLockChange, false);
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("keydown", this._onKeyDown, false);
+      window.addEventListener("keyup", this._onKeyUp, false);
+      window.addEventListener("blur", this._onWindowBlur, false);
+    }
 
-    if (this.isTouch) {
+    if (this.isTouch && this.domElement && typeof this.domElement.addEventListener === "function") {
       this.domElement.addEventListener("pointerdown", this._onPointerDown, false);
       this.domElement.addEventListener("pointermove", this._onPointerMove, false);
       this.domElement.addEventListener("pointerup", this._onPointerUp, false);
@@ -545,6 +556,18 @@ export class FirstPersonControls {
 
   get velocity(): THREE.Vector3 {
     return this._velocity;
+  }
+
+  setLookBack(active: boolean): void {
+    this._lookBackActive = active;
+  }
+
+  get isLookingBack(): boolean {
+    return this._lookBackActive;
+  }
+
+  get lookBackYawOffset(): number {
+    return this._lookBackYawOffset;
   }
 
   setGrid(grid: OccupancyGrid): void {
@@ -748,16 +771,34 @@ export class FirstPersonControls {
       this._bobTimer = 0;
       this.camera.position.y = this._fixedEyeHeight;
     }
+
+    // Smooth Look-Back yaw interpolation (~0.25s for 180 degrees)
+    const targetOffset = this._lookBackActive ? Math.PI : 0;
+    if (this._lookBackYawOffset !== targetOffset) {
+      const step = this._lookBackSpeed * effectiveDt;
+      if (this._lookBackYawOffset < targetOffset) {
+        this._lookBackYawOffset = Math.min(targetOffset, this._lookBackYawOffset + step);
+      } else {
+        this._lookBackYawOffset = Math.max(targetOffset, this._lookBackYawOffset - step);
+      }
+    }
+
+    this._lookBackEuler.set(this._euler.x, this._euler.y + this._lookBackYawOffset, 0, "YXZ");
+    this.camera.quaternion.setFromEuler(this._lookBackEuler);
   }
 
   dispose(): void {
-    document.removeEventListener("mousemove", this._onMouseMove);
-    window.removeEventListener("keydown", this._onKeyDown);
-    window.removeEventListener("keyup", this._onKeyUp);
-    document.removeEventListener("pointerlockchange", this._onPointerLockChange);
-    window.removeEventListener("blur", this._onWindowBlur);
+    if (typeof document !== "undefined") {
+      document.removeEventListener("mousemove", this._onMouseMove);
+      document.removeEventListener("pointerlockchange", this._onPointerLockChange);
+    }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("keydown", this._onKeyDown);
+      window.removeEventListener("keyup", this._onKeyUp);
+      window.removeEventListener("blur", this._onWindowBlur);
+    }
 
-    if (this.isTouch) {
+    if (this.isTouch && this.domElement && typeof this.domElement.removeEventListener === "function") {
       this.domElement.removeEventListener("pointerdown", this._onPointerDown);
       this.domElement.removeEventListener("pointermove", this._onPointerMove);
       this.domElement.removeEventListener("pointerup", this._onPointerUp);

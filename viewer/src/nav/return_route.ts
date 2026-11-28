@@ -9,6 +9,7 @@
 import { NavGrid, NavGridPoint } from "./navgrid";
 import { findPath, FindPathOptions, PathSuccess, PathResult } from "./pathfinder";
 import { RouteDirection } from "./route_state";
+import { POI } from "../poi/poi_types";
 
 export interface ReturnRouteResult {
   path: NavGridPoint[];
@@ -159,5 +160,79 @@ export function captureLoopRoute(
     error: "unreachable",
     details:
       "floorplan.json lacks metric waypoints mapped to occupancy free cells; capture loop route cannot be constructed.",
+  };
+}
+
+/**
+ * Chains A* paths between consecutive POIs.
+ * If direction is backward, chains them in reverse order.
+ */
+export function tourRoute(
+  grid: NavGrid,
+  pois: POI[],
+  poiIds: string[],
+  direction: RouteDirection = "forward"
+): ReturnRoutePlan {
+  if (poiIds.length < 2) {
+    return {
+      error: "unreachable",
+      details: "Tour requires at least 2 POIs",
+    };
+  }
+
+  const orderedIds = direction === "backward" ? [...poiIds].reverse() : poiIds;
+  const orderedPois: POI[] = [];
+  for (const id of orderedIds) {
+    const p = pois.find((poi) => poi.id === id || poi.name === id);
+    if (!p) {
+      return {
+        error: "unreachable",
+        details: `POI "${id}" not found for tour`,
+      };
+    }
+    orderedPois.push(p);
+  }
+
+  const combinedPoints: NavGridPoint[] = [];
+  let totalLengthM = 0;
+  let totalComputeMs = 0;
+  let totalExpandedNodes = 0;
+
+  for (let i = 0; i < orderedPois.length - 1; i++) {
+    const fromPOI = orderedPois[i];
+    const toPOI = orderedPois[i + 1];
+
+    const res = findPath(grid, fromPOI.anchor, toPOI.anchor, {
+      playerRadius: 0.08,
+      snapStart: true,
+      snapGoal: true,
+      sampleStepM: 0.05,
+    });
+
+    if (!("points" in res)) {
+      return {
+        error: "unreachable",
+        details: `Failed to find path between tour POIs "${fromPOI.name}" and "${toPOI.name}"`,
+      };
+    }
+
+    const s = res as PathSuccess;
+    totalComputeMs += s.computeMs;
+    totalExpandedNodes += s.expandedNodes;
+    totalLengthM += s.lengthM;
+
+    const startIndex = combinedPoints.length > 0 ? 1 : 0;
+    for (let k = startIndex; k < s.points.length; k++) {
+      combinedPoints.push(s.points[k]);
+    }
+  }
+
+  return {
+    path: combinedPoints,
+    lengthM: totalLengthM,
+    computeMs: totalComputeMs,
+    expandedNodes: totalExpandedNodes,
+    usedFallback: false,
+    fallbackTarget: "origin",
   };
 }

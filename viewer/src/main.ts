@@ -505,8 +505,14 @@ function initGraphics() {
     onClearRoute: () => {
       navController.clearRoute();
     },
+    onReturnRoute: () => {
+      navController.planReturnRoute();
+    },
     onToggleDebug: () => {
       navController.toggleDebugOverlay();
+    },
+    onDirectionChange: (dir) => {
+      navController.setDirectionMode(dir);
     },
   });
 
@@ -560,6 +566,31 @@ function initGraphics() {
   // Touch device adaptations (detected via pointer: coarse / ontouchstart)
   if (controls.isTouch) {
     console.log("[Viewer] Touch device detected: configuring touch-friendly UI and virtual joystick");
+    const touchBar = document.getElementById("touch-controls-bar");
+    if (touchBar) {
+      touchBar.classList.remove("hidden");
+      const btnTouchReturn = document.getElementById("btn-touch-return");
+      const btnTouchLookback = document.getElementById("btn-touch-lookback");
+
+      btnTouchReturn?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        navController.planReturnRoute();
+      });
+
+      btnTouchLookback?.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        if (!navController.isAutoWalking()) {
+          controls.setLookBack(true);
+        }
+      });
+
+      const releaseLook = (e: Event) => {
+        e.stopPropagation();
+        controls.setLookBack(false);
+      };
+      btnTouchLookback?.addEventListener("pointerup", releaseLook);
+      btnTouchLookback?.addEventListener("pointercancel", releaseLook);
+    }
     if (startBtnTitle) startBtnTitle.textContent = "Tap to Start";
     if (startBtnSub) startBtnSub.textContent = "Left 1/3: Move • Right 2/3: Look";
     if (controlsList) {
@@ -700,8 +731,20 @@ function initGraphics() {
       statsExploreVal.textContent = controls.exploreUnknown ? "ON (Key U)" : "OFF (Key U)";
     } else if (e.code === "KeyG") {
       navController.toggleAutoWalk();
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === "KeyK") {
+      navController.planReturnRoute();
     } else if (e.code === "KeyC") {
       navController.clearRoute();
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === "KeyT") {
+      const isVisible = !breadcrumbRenderer.getVisible();
+      breadcrumbRenderer.setVisible(isVisible);
+      if (searchBar) {
+        searchBar.showToast(`Breadcrumbs: ${isVisible ? "ON" : "OFF"} (Key T)`);
+      }
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === "KeyV" && !e.repeat) {
+      if (!navController.isAutoWalking()) {
+        controls.setLookBack(true);
+      }
     } else if (e.code === "KeyO") {
       navController.toggleDebugOverlay();
     } else if (e.code === "Escape") {
@@ -727,6 +770,17 @@ function initGraphics() {
         updateStatsDOM();
       }
     }
+  });
+
+  // Keyup listener for hold-actions (Hold V Look-Back)
+  window.addEventListener("keyup", (e: KeyboardEvent) => {
+    if (e.code === "KeyV") {
+      controls.setLookBack(false);
+    }
+  });
+
+  window.addEventListener("blur", () => {
+    controls.setLookBack(false);
   });
 
   // Window resize handler

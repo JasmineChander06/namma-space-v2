@@ -31,6 +31,12 @@
     </div>
   </div>
 
+  <!-- Touch On-Screen Controls (Touch devices only) -->
+  <div id="touch-controls-bar" class="touch-controls-bar hidden">
+    <button id="btn-touch-return" class="touch-btn" type="button">↩️ Return</button>
+    <button id="btn-touch-lookback" class="touch-btn" type="button">👁️ Look Back</button>
+  </div>
+
   <!-- F3 Telemetry & Stats Panel -->
   <div id="stats-panel" class="hidden">
     <div class="stats-header">
@@ -103,7 +109,7 @@
       <div class="start-header">
         <div class="start-title-row">
           <h1 class="start-title">Namma Space</h1>
-          <span class="start-badge">Phase 12</span>
+          <span class="start-badge">Phase 14</span>
         </div>
         <p class="start-subtitle">First-Person 3D Gaussian Splat Explorer with Collision Constraints</p>
       </div>
@@ -152,8 +158,20 @@
             <span class="control-desc">Toggle auto-walk (follow route)</span>
           </div>
           <div class="control-row">
+            <span class="key-badge">K</span>
+            <span class="control-desc">Plan return route (amber path to origin)</span>
+          </div>
+          <div class="control-row">
             <span class="key-badge">C</span>
             <span class="control-desc">Clear active route</span>
+          </div>
+          <div class="control-row">
+            <span class="key-badge">T</span>
+            <span class="control-desc">Toggle breadcrumbs trail (dotted line)</span>
+          </div>
+          <div class="control-row">
+            <span class="key-badge">Hold V</span>
+            <span class="control-desc">Look back 180° (smooth 0.25s rotation)</span>
           </div>
           <div class="control-row">
             <span class="key-badge">L</span>

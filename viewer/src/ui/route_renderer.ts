@@ -212,6 +212,29 @@ export class RouteRenderer {
   }
 
   /**
+   * Sets visibility of forward and backward route meshes and beacons.
+   */
+  setVisibleDirection(dir: "forward" | "backward" | "both"): void {
+    if (dir === "forward") {
+      this._chevronMesh.visible = this._activeCount > 0;
+      this._beaconGroup.visible = this._destinationAnchor !== null;
+      this._returnChevronMesh.visible = false;
+      this._returnBeaconGroup.visible = false;
+    } else if (dir === "backward") {
+      this._chevronMesh.visible = false;
+      this._beaconGroup.visible = false;
+      this._returnChevronMesh.visible = this._returnActiveCount > 0;
+      this._returnBeaconGroup.visible = this._returnDestinationAnchor !== null;
+    } else {
+      // both
+      this._chevronMesh.visible = this._activeCount > 0;
+      this._beaconGroup.visible = this._destinationAnchor !== null;
+      this._returnChevronMesh.visible = this._returnActiveCount > 0;
+      this._returnBeaconGroup.visible = this._returnDestinationAnchor !== null;
+    }
+  }
+
+  /**
    * Sets route points and destination anchor for forward or backward direction.
    */
   setRoute(

@@ -1,6 +1,6 @@
 # Project State -- Namma Space
 
-> Last updated: 2026-11-28 (Phase 13)
+> Last updated: 2026-11-28 (Phase 14)
 
 ## What Is Done
 
@@ -8,6 +8,55 @@
 - [x] Pushed to GitHub remote `origin`: `https://github.com/Ishant-1826/namma_ml.git`.
 - [x] `requirements.txt` created and dependencies installed in `.venv`.
 - [x] `docs/COMPETITION.md` written detailing Techfest Round 1 rules, deliverables, criteria, and dates.
+
+### Phase 14 (2026-11-28): Backward Path Controls & UI
+
+#### Done
+- [x] **Key Audit & Controls Modal Update (`viewer/index.html`, `viewer/src/controls.ts`, `docs/STATE.md`)**:
+  - Key audit verified `K` (bare key), `T`, and `V` are completely conflict-free.
+  - Bare `K` bound to Return Route; `Ctrl+K` / `Cmd+K` remains bound to Spatial Search Bar without conflict.
+  - `T` bound to Breadcrumbs trail toggle with toast indicator.
+  - `V` (hold) bound to 180-degree look-back.
+  - Controls modal in `viewer/index.html` updated to badge `Phase 14` and table updated with rows for `K`, `T`, and `Hold V`.
+- [x] **Return Route UI & Trigger (`viewer/src/ui/guidance_hud.ts`, `viewer/src/ui/navigation_controller.ts`, `viewer/src/main.ts`)**:
+  - Added Return button (`#btn-guidance-return`) directly in the guidance HUD beside Follow Route (`G`) and Clear (`C`).
+  - Pressing `K` or clicking "Return" calls `planReturnRoute(currentPos, origin, spawn, door)`:
+    - Renders amber path (`#FFB000`) with chevrons oriented toward destination and pulsing amber beacon.
+    - Guidance HUD displays return destination name, remaining distance (m), and estimated walking time (s).
+    - Audio cues and turn-by-turn guidance activate for return heading.
+- [x] **Arrival Prompt with Return Option (`viewer/src/ui/guidance_hud.ts`, `viewer/src/ui/navigation_controller.ts`)**:
+  - When auto-walk or manual walking arrives at the forward destination ($\le 0.6$ m), HUD displays `"Arrived: <poi_name>"` alongside both "Return (K)" and "Clear (C)" action buttons.
+- [x] **Direction Chips (`viewer/src/ui/guidance_hud.ts`, `viewer/src/ui/route_renderer.ts`, `viewer/src/ui/navigation_controller.ts`)**:
+  - Direction chip switcher in route HUD: `Forward` | `Backward` | `Both`.
+  - When `Both` is selected, both forward (cyan `#00e5ff`) and return (amber `#FFB000`) routes render simultaneously in 3D using separate instanced meshes.
+  - In `Both` mode, HUD presents dual metric rows showing distance and estimated walking time for each path independently.
+- [x] **Follow Route (`G`) and Clear (`C`) Mode Awareness**:
+  - Pressing `G` follows whichever direction is active (`forward` or `backward`); in `Both` mode, it follows the most recently planned route.
+  - Pressing `C` clears both forward and return routes and resets the HUD.
+- [x] **Breadcrumbs Toggle (`T`) (`viewer/src/main.ts`, `viewer/src/ui/breadcrumb_renderer.ts`)**:
+  - Pressing `T` toggles visibility of the 30-meter dotted breadcrumbs ring buffer trail.
+  - Emits toast feedback (`"Breadcrumbs ON"` / `"Breadcrumbs OFF"`).
+- [x] **Smooth 180-Degree Look Back (`Hold V`) (`viewer/src/controls.ts`, `viewer/src/main.ts`)**:
+  - Holding `V` smoothly interpolates yaw by +180 degrees ($\pi$ radians) over ~0.25 s without translational camera displacement.
+  - Releasing `V` smoothly returns the camera to original forward yaw.
+  - Ignores `V` during active auto-walk; fully compatible with pointer lock.
+- [x] **Touch Controls Bar (`viewer/index.html`, `viewer/src/style.css`, `viewer/src/main.ts`)**:
+  - Added `#touch-controls-bar` with on-screen "Return" (`#btn-touch-return`) and "Look Back" (`#btn-touch-lookback`) touch buttons styled to match viewer HUD aesthetics.
+- [x] **Tour Route Algorithm (`viewer/src/nav/return_route.ts`)**:
+  - Added `tourRoute(grid, pois, poiIds, direction)` to chain A* paths between consecutive POIs; supports forward and reverse traversal (`direction === "backward"`).
+  - UI tour buttons deferred until user confirms desired POI itinerary and order.
+- [x] **Comprehensive Test Suite & Build Verification**:
+  - `viewer/test/controls.test.ts` updated with Section 6 testing Look-back yaw interpolation (0.25 s, 180°, zero translation) and key isolation (`K` vs `Ctrl+K`).
+  - Added `viewer/test/backward_ui.test.ts` (8 unit tests covering direction chips, dual metrics row, arrival prompt, return fallback chain, and tour route logic).
+  - **162 / 162 Vitest tests passing** across 8 test suites.
+  - Production build clean: `tsc && vite build` built `dist/` in 2.75s with zero errors.
+
+**Reproduce / Verify:**
+```powershell
+cd viewer; npm test; npm run build
+```
+
+---
 
 ### Phase 13 (2026-11-28): Backward Path Logic
 
@@ -113,8 +162,11 @@ npx vite-node ../scripts/eval_backward.ts
 | `B` | `main.ts` keydown | Toggle minimap |
 | `L` | `main.ts` -> `poiOverlay.toggleLabels()` | Toggle POI labels |
 | `P` | `main.ts` -> `poiAuthoring.toggle()` | Toggle POI authoring mode |
-| `G` | `main.ts` -> `navController.toggleAutoWalk()` | Toggle auto-walk (follow route) |
-| `C` | `main.ts` -> `navController.clearRoute()` | Clear active route |
+| `G` | `main.ts` -> `navController.toggleAutoWalk()` | Toggle auto-walk (follows active route; in Both mode, follows last planned) |
+| `C` | `main.ts` -> `navController.clearRoute()` | Clear active route (clears both forward and return routes) |
+| `K` | `main.ts` -> `navController.planReturn()` | Plan return route (amber path to origin/spawn) |
+| `T` | `main.ts` -> `navController.toggleBreadcrumbs()` | Toggle breadcrumb trail (dotted line) |
+| `Hold V` | `controls.ts` -> `controls.setLookBack(true/false)` | Look back 180° (smooth ~0.25 s yaw rotation while held) |
 | `O` | `main.ts` -> `navController.toggleDebugOverlay()` | Toggle navigation debug overlay |
 | `F3` | `main.ts` keydown | Toggle telemetry stats panel |
 | `Esc` | `main.ts` keydown | Release cursor / close search+card / clear route / clear category filter |

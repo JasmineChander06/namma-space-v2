@@ -2,13 +2,14 @@
  * guidance_hud.ts
  * Real-time navigation guidance HUD overlay.
  * Displays:
- *  - Destination name
- *  - Remaining walking distance and ETA
+ *  - Direction chips: Forward / Backward / Both
+ *  - Destination name / return target
+ *  - Remaining walking distance and ETA (single or dual metrics)
  *  - Next direction instruction with turn icon
  *  - Route progress bar
- *  - Action buttons: "Follow Route (Key G)" and "Clear Route (Key C)"
+ *  - Action buttons: "Follow Route (Key G)", "Return (Key K)", and "Clear Route (Key C)"
  *  - Debug stats pill (Key O) showing path length, compute ms, expanded nodes
- *  - Arrival banner when within 0.6 m of anchor
+ *  - Arrival prompt with Return and Clear actions
  *
  * Responsive layout at 1280x720 and 390px mobile width without overlapping
  * search bar (top-center), minimap (top-right), or F3 stats panel (top-left).
@@ -17,22 +18,42 @@
 import { NavigationInstruction } from "../nav/instructions";
 import { RouteState } from "../nav/route_state";
 
+export type GuidanceDirectionChip = "forward" | "backward" | "both";
+
 export interface GuidanceHUDCallbacks {
   onFollowRoute?: () => void;
   onClearRoute?: () => void;
+  onReturnRoute?: () => void;
   onToggleDebug?: () => void;
+  onDirectionChange?: (dir: GuidanceDirectionChip) => void;
 }
 
 export class GuidanceHUD {
   private readonly container: HTMLDivElement;
+  private readonly chipsContainerEl: HTMLElement;
+  private readonly chipForwardEl: HTMLButtonElement;
+  private readonly chipBackwardEl: HTMLButtonElement;
+  private readonly chipBothEl: HTMLButtonElement;
+
   private readonly destNameEl: HTMLElement;
   private readonly instructionIconEl: HTMLElement;
   private readonly instructionTextEl: HTMLElement;
+
+  private readonly metricsSingleEl: HTMLElement;
   private readonly distanceEl: HTMLElement;
   private readonly etaEl: HTMLElement;
+
+  private readonly metricsDualEl: HTMLElement;
+  private readonly fwdDistEl: HTMLElement;
+  private readonly fwdEtaEl: HTMLElement;
+  private readonly retDistEl: HTMLElement;
+  private readonly retEtaEl: HTMLElement;
+
   private readonly progressBarEl: HTMLElement;
   private readonly btnFollowEl: HTMLButtonElement;
+  private readonly btnReturnEl: HTMLButtonElement;
   private readonly btnClearEl: HTMLButtonElement;
+
   private readonly debugStatsEl: HTMLElement;
   private readonly debugPathLenEl: HTMLElement;
   private readonly debugTimeEl: HTMLElement;
@@ -40,6 +61,7 @@ export class GuidanceHUD {
   private readonly arrivalToastEl: HTMLElement;
 
   private _isVisible = false;
+  private _activeChip: GuidanceDirectionChip = "forward";
   private _callbacks: GuidanceHUDCallbacks;
 
   constructor(callbacks: GuidanceHUDCallbacks = {}) {
@@ -51,16 +73,41 @@ export class GuidanceHUD {
 
     this.container.innerHTML = `
       <div class="guidance-hud-card" id="guidance-hud-card">
+        <!-- Direction Chips Row -->
+        <div class="guidance-direction-chips" id="guidance-direction-chips">
+          <button type="button" class="guidance-chip active" id="chip-forward" data-dir="forward">Forward</button>
+          <button type="button" class="guidance-chip" id="chip-backward" data-dir="backward">Backward</button>
+          <button type="button" class="guidance-chip" id="chip-both" data-dir="both">Both</button>
+        </div>
+
         <!-- Header: Destination and Metrics -->
         <div class="guidance-hud-header">
           <div class="guidance-dest-group">
-            <span class="guidance-dest-icon" aria-hidden="true">📍</span>
+            <span class="guidance-dest-icon" id="guidance-dest-icon" aria-hidden="true">📍</span>
             <span class="guidance-dest-name" id="guidance-dest-name">Destination</span>
           </div>
-          <div class="guidance-metrics-group">
+
+          <!-- Single Route Metrics -->
+          <div class="guidance-metrics-group" id="guidance-metrics-single">
             <span class="guidance-metric-distance" id="guidance-metric-distance">0.0 m</span>
             <span class="guidance-metric-dot">•</span>
             <span class="guidance-metric-eta" id="guidance-metric-eta">0 s</span>
+          </div>
+
+          <!-- Dual Route Metrics (Both mode) -->
+          <div class="guidance-metrics-dual hidden" id="guidance-metrics-dual">
+            <div class="guidance-metric-dual-row forward-color">
+              <span class="metric-dual-label">Fwd:</span>
+              <span id="guidance-metric-fwd-dist">0.0 m</span>
+              <span>•</span>
+              <span id="guidance-metric-fwd-eta">0 s</span>
+            </div>
+            <div class="guidance-metric-dual-row backward-color">
+              <span class="metric-dual-label">Ret:</span>
+              <span id="guidance-metric-ret-dist">0.0 m</span>
+              <span>•</span>
+              <span id="guidance-metric-ret-eta">0 s</span>
+            </div>
           </div>
         </div>
 
@@ -94,6 +141,11 @@ export class GuidanceHUD {
             <span class="btn-label" id="btn-guidance-follow-label">Follow Route</span>
             <kbd class="btn-kbd">G</kbd>
           </button>
+          <button type="button" class="btn-guidance-return" id="btn-guidance-return" title="Return Route (Key K)">
+            <span class="btn-icon">↩️</span>
+            <span class="btn-label" id="btn-guidance-return-label">Return</span>
+            <kbd class="btn-kbd">K</kbd>
+          </button>
           <button type="button" class="btn-guidance-clear" id="btn-guidance-clear" title="Clear Route (Key C)">
             <span class="btn-icon">✕</span>
             <span class="btn-label">Clear</span>
@@ -102,7 +154,7 @@ export class GuidanceHUD {
         </div>
       </div>
 
-      <!-- Arrival Banner -->
+      <!-- Arrival Banner / Prompt -->
       <div class="guidance-arrival-banner hidden" id="guidance-arrival-banner">
         <span class="arrival-icon">🎉</span>
         <span class="arrival-text" id="guidance-arrival-text">You have arrived!</span>
@@ -111,14 +163,30 @@ export class GuidanceHUD {
 
     document.body.appendChild(this.container);
 
+    this.chipsContainerEl = this.container.querySelector("#guidance-direction-chips") as HTMLElement;
+    this.chipForwardEl = this.container.querySelector("#chip-forward") as HTMLButtonElement;
+    this.chipBackwardEl = this.container.querySelector("#chip-backward") as HTMLButtonElement;
+    this.chipBothEl = this.container.querySelector("#chip-both") as HTMLButtonElement;
+
     this.destNameEl = this.container.querySelector("#guidance-dest-name") as HTMLElement;
     this.instructionIconEl = this.container.querySelector("#guidance-turn-icon") as HTMLElement;
     this.instructionTextEl = this.container.querySelector("#guidance-instruction-text") as HTMLElement;
+
+    this.metricsSingleEl = this.container.querySelector("#guidance-metrics-single") as HTMLElement;
     this.distanceEl = this.container.querySelector("#guidance-metric-distance") as HTMLElement;
     this.etaEl = this.container.querySelector("#guidance-metric-eta") as HTMLElement;
+
+    this.metricsDualEl = this.container.querySelector("#guidance-metrics-dual") as HTMLElement;
+    this.fwdDistEl = this.container.querySelector("#guidance-metric-fwd-dist") as HTMLElement;
+    this.fwdEtaEl = this.container.querySelector("#guidance-metric-fwd-eta") as HTMLElement;
+    this.retDistEl = this.container.querySelector("#guidance-metric-ret-dist") as HTMLElement;
+    this.retEtaEl = this.container.querySelector("#guidance-metric-ret-eta") as HTMLElement;
+
     this.progressBarEl = this.container.querySelector("#guidance-progress-fill") as HTMLElement;
     this.btnFollowEl = this.container.querySelector("#btn-guidance-follow") as HTMLButtonElement;
+    this.btnReturnEl = this.container.querySelector("#btn-guidance-return") as HTMLButtonElement;
     this.btnClearEl = this.container.querySelector("#btn-guidance-clear") as HTMLButtonElement;
+
     this.debugStatsEl = this.container.querySelector("#guidance-debug-bar") as HTMLElement;
     this.debugPathLenEl = this.container.querySelector("#debug-path-length") as HTMLElement;
     this.debugTimeEl = this.container.querySelector("#debug-compute-ms") as HTMLElement;
@@ -134,10 +202,44 @@ export class GuidanceHUD {
       this._callbacks.onFollowRoute?.();
     });
 
+    this.btnReturnEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this._callbacks.onReturnRoute?.();
+    });
+
     this.btnClearEl.addEventListener("click", (e) => {
       e.stopPropagation();
       this._callbacks.onClearRoute?.();
     });
+
+    const chips = [
+      { el: this.chipForwardEl, dir: "forward" as const },
+      { el: this.chipBackwardEl, dir: "backward" as const },
+      { el: this.chipBothEl, dir: "both" as const },
+    ];
+
+    for (const { el, dir } of chips) {
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.setDirectionChip(dir);
+        this._callbacks.onDirectionChange?.(dir);
+      });
+    }
+  }
+
+  setDirectionChip(dir: GuidanceDirectionChip): void {
+    this._activeChip = dir;
+    this.chipForwardEl.classList.toggle("active", dir === "forward");
+    this.chipBackwardEl.classList.toggle("active", dir === "backward");
+    this.chipBothEl.classList.toggle("active", dir === "both");
+
+    const isBoth = dir === "both";
+    this.metricsSingleEl.classList.toggle("hidden", isBoth);
+    this.metricsDualEl.classList.toggle("hidden", !isBoth);
+  }
+
+  getDirectionChip(): GuidanceDirectionChip {
+    return this._activeChip;
   }
 
   show(): void {
@@ -158,8 +260,25 @@ export class GuidanceHUD {
   }
 
   /**
+   * Updates dual metrics (forward and return) for "Both" mode.
+   */
+  updateDualMetrics(
+    forwardDistM: number,
+    forwardEtaS: number,
+    returnDistM: number,
+    returnEtaS: number
+  ): void {
+    this.fwdDistEl.textContent = `${forwardDistM.toFixed(1)} m`;
+    this.fwdEtaEl.textContent =
+      forwardEtaS >= 60 ? `${Math.floor(forwardEtaS / 60)}m ${forwardEtaS % 60}s` : `${forwardEtaS}s`;
+
+    this.retDistEl.textContent = `${returnDistM.toFixed(1)} m`;
+    this.retEtaEl.textContent =
+      returnEtaS >= 60 ? `${Math.floor(returnEtaS / 60)}m ${returnEtaS % 60}s` : `${returnEtaS}s`;
+  }
+
+  /**
    * Updates HUD contents from route state and instruction.
-   * Modifies existing DOM textContent without layout thrashing.
    */
   update(state: RouteState, instruction: NavigationInstruction): void {
     if (state.status === "idle" || !state.targetPOI) {
@@ -169,15 +288,21 @@ export class GuidanceHUD {
 
     this.show();
 
-    // 1. Destination name
+    // 1. Destination name and icon
     this.destNameEl.textContent = state.targetPOI.name;
+    const destIcon = this.container.querySelector("#guidance-dest-icon");
+    if (destIcon) {
+      destIcon.textContent = state.direction === "backward" ? "↩️" : "📍";
+    }
 
-    // 2. Metrics
-    const distM = instruction.remainingDistanceM;
-    this.distanceEl.textContent = `${distM.toFixed(1)} m`;
+    // 2. Metrics (if single mode)
+    if (this._activeChip !== "both") {
+      const distM = instruction.remainingDistanceM;
+      this.distanceEl.textContent = `${distM.toFixed(1)} m`;
 
-    const etaS = instruction.etaSeconds;
-    this.etaEl.textContent = etaS >= 60 ? `${Math.floor(etaS / 60)}m ${etaS % 60}s` : `${etaS}s`;
+      const etaS = instruction.etaSeconds;
+      this.etaEl.textContent = etaS >= 60 ? `${Math.floor(etaS / 60)}m ${etaS % 60}s` : `${etaS}s`;
+    }
 
     // 3. Progress bar
     const pct = Math.round(instruction.progressFraction * 100);
@@ -187,7 +312,7 @@ export class GuidanceHUD {
     this.instructionTextEl.textContent = instruction.text;
     this.instructionIconEl.textContent = this.getInstructionIcon(instruction.type);
 
-    // 5. Auto-walk button state
+    // 5. Button states
     const followLabel = this.container.querySelector("#btn-guidance-follow-label");
     if (followLabel) {
       followLabel.textContent = state.autoWalkActive ? "Stop Walking" : "Follow Route";
@@ -206,14 +331,30 @@ export class GuidanceHUD {
   }
 
   /**
-   * Shows arrival toast banner for ~3 seconds.
+   * Shows arrival prompt with Return button and Clear button.
    */
-  showArrival(poiName: string): void {
+  showArrivalPrompt(poiName: string): void {
+    this.show();
+    this.destNameEl.textContent = poiName;
+    this.instructionTextEl.textContent = `Arrived at ${poiName}. Select Return or Clear.`;
+    this.instructionIconEl.textContent = "🏁";
+    this.progressBarEl.style.width = "100%";
+    this.distanceEl.textContent = "0.0 m";
+    this.etaEl.textContent = "0 s";
+
+    // Show arrival toast banner
     const textEl = this.container.querySelector("#guidance-arrival-text");
     if (textEl) {
       textEl.textContent = `You have arrived at ${poiName}`;
     }
     this.arrivalToastEl.classList.remove("hidden");
+  }
+
+  /**
+   * Shows arrival toast banner for ~3.5 seconds.
+   */
+  showArrival(poiName: string): void {
+    this.showArrivalPrompt(poiName);
     setTimeout(() => {
       this.hideArrivalBanner();
     }, 3500);

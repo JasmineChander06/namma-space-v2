@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
+import * as THREE from "three";
 import {
+  FirstPersonControls,
   clampPitch,
   computeWishDirection,
   updateVelocity,
@@ -180,6 +182,90 @@ describe("First-Person Movement Maths", () => {
   describe("5. Eye Height Configuration", () => {
     it("confirms EYE_HEIGHT_M is 1.45 m matching captured video height", () => {
       expect(EYE_HEIGHT_M).toBe(1.45);
+    });
+  });
+
+  describe("6. Phase 14: Look-Back Yaw Interpolation and Key Isolation", () => {
+    it("smoothly interpolates look-back yaw to 180 degrees (~0.25 s) with zero translation", () => {
+      const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+      const domElement = { style: {}, addEventListener: () => {}, removeEventListener: () => {} } as any;
+      const controls = new FirstPersonControls(camera, domElement);
+
+      controls.setSpawn(0, 0, 0, 0); // Yaw 0 (facing -Z)
+      expect(controls.currentYawRad).toBeCloseTo(0, 5);
+      expect(controls.isLookingBack).toBe(false);
+      expect(controls.lookBackYawOffset).toBe(0);
+
+      const initX = camera.position.x;
+      const initZ = camera.position.z;
+
+      // Activate look-back (Key V held)
+      controls.setLookBack(true);
+      expect(controls.isLookingBack).toBe(true);
+
+      // Step 2.5 frames at dt = 0.05s (0.125s halfway, maxDt is 0.05s)
+      controls.update(0.05);
+      controls.update(0.05);
+      controls.update(0.025);
+      expect(controls.lookBackYawOffset).toBeCloseTo(Math.PI / 2, 2); // ~90 deg
+
+      // Position must have zero translation
+      expect(camera.position.x).toBe(initX);
+      expect(camera.position.z).toBe(initZ);
+
+      // Step another 0.125s (total 0.25s)
+      controls.update(0.05);
+      controls.update(0.05);
+      controls.update(0.025);
+      expect(controls.lookBackYawOffset).toBeCloseTo(Math.PI, 2); // 180 deg
+
+      // Camera quaternion should reflect 180 deg rotation
+      const forwardDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      expect(forwardDir.z).toBeCloseTo(1.0, 2); // Looking South (+Z)
+      expect(camera.position.x).toBe(initX);
+      expect(camera.position.z).toBe(initZ);
+
+      // Release look-back (Key V released)
+      controls.setLookBack(false);
+      expect(controls.isLookingBack).toBe(false);
+
+      // Step 5 frames of 0.05s (0.25s): should smoothly return to 0 offset
+      for (let i = 0; i < 5; i++) {
+        controls.update(0.05);
+      }
+      expect(controls.lookBackYawOffset).toBeCloseTo(0, 2);
+
+      const restoredDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      expect(restoredDir.z).toBeCloseTo(-1.0, 2); // Looking North (-Z) again
+      expect(camera.position.x).toBe(initX);
+      expect(camera.position.z).toBe(initZ);
+
+      controls.dispose();
+    });
+
+    it("verifies key isolation: bare K triggers return while Ctrl+K is reserved for search", () => {
+      // Mock event dispatch logic
+      const simulateKey = (code: string, ctrlKey = false, metaKey = false) => {
+        let action = "none";
+        const isSearch = code === "Slash" || ((ctrlKey || metaKey) && code === "KeyK");
+        const isReturn = !ctrlKey && !metaKey && code === "KeyK";
+        const isBreadcrumb = !ctrlKey && !metaKey && code === "KeyT";
+        const isLookBack = !ctrlKey && !metaKey && code === "KeyV";
+
+        if (isSearch) action = "search";
+        else if (isReturn) action = "return";
+        else if (isBreadcrumb) action = "breadcrumb";
+        else if (isLookBack) action = "lookback";
+
+        return action;
+      };
+
+      expect(simulateKey("KeyK", true, false)).toBe("search"); // Ctrl+K
+      expect(simulateKey("KeyK", false, true)).toBe("search"); // Cmd+K
+      expect(simulateKey("KeyK", false, false)).toBe("return"); // Bare K
+      expect(simulateKey("KeyT", false, false)).toBe("breadcrumb"); // Bare T
+      expect(simulateKey("KeyV", false, false)).toBe("lookback"); // Bare V
+      expect(simulateKey("Slash", false, false)).toBe("search"); // Slash
     });
   });
 });

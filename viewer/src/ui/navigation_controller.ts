@@ -37,7 +37,7 @@ import {
   WALK_SPEED_MPS,
 } from "../nav/instructions";
 import { RouteRenderer } from "./route_renderer";
-import { GuidanceHUD } from "./guidance_hud";
+import { GuidanceHUD, GuidanceDirectionChip } from "./guidance_hud";
 
 export interface NavigationControllerConfig {
   navGrid: () => NavGrid | null;
@@ -58,8 +58,30 @@ export class NavigationController {
   private _spawnPos: NavGridPoint = { x: 1.771, z: 3.523 };
   private _doorPos: NavGridPoint = { x: 2.736, z: 5.999 };
 
+  private _forwardPath: NavGridPoint[] | null = null;
+  private _forwardAnchor: NavGridPoint | null = null;
+  private _forwardLengthM = 0;
+  private _forwardPOI: POI | null = null;
+
+  private _returnPath: NavGridPoint[] | null = null;
+  private _returnAnchor: NavGridPoint | null = null;
+  private _returnLengthM = 0;
+  private _returnPOI: POI | null = null;
+
+  private _directionMode: GuidanceDirectionChip = "forward";
+  private _lastPlannedRoute: "forward" | "backward" = "forward";
+
   // Pre-allocated temporaries to guarantee ZERO per-frame heap allocations
   private readonly _projTemp: PathProjection = {
+    nearestPoint: { x: 0, z: 0 },
+    distanceOffPathM: 0,
+    segmentIndex: 0,
+    segmentT: 0,
+    distanceAlongPathM: 0,
+    remainingDistanceM: 0,
+  };
+
+  private readonly _projDualTemp: PathProjection = {
     nearestPoint: { x: 0, z: 0 },
     distanceOffPathM: 0,
     segmentIndex: 0,
@@ -105,6 +127,46 @@ export class NavigationController {
 
   isDebugOverlay(): boolean {
     return this._state.debugOverlayActive;
+  }
+
+  getDirectionMode(): GuidanceDirectionChip {
+    return this._directionMode;
+  }
+
+  setDirectionMode(mode: GuidanceDirectionChip): void {
+    if (mode === "backward" && !this._returnPath) {
+      this.planReturnRoute();
+      return;
+    }
+    if (mode === "both" && !this._returnPath) {
+      this.planReturnRoute();
+      this._directionMode = "both";
+      this.config.routeRenderer.setVisibleDirection("both");
+      this.config.guidanceHUD.setDirectionChip("both");
+      return;
+    }
+
+    this._directionMode = mode;
+    this.config.routeRenderer.setVisibleDirection(mode);
+    this.config.guidanceHUD.setDirectionChip(mode);
+
+    if (mode === "backward" && this._returnPath && this._returnPOI) {
+      this._state.path = this._returnPath;
+      this._state.targetPOI = this._returnPOI;
+      this._state.direction = "backward";
+      this._state.totalLengthM = this._returnLengthM;
+      this._lastSegIdx = 0;
+      this._precomputedTurns = extractTurnEvents(this._returnPath);
+      this.config.minimap.setRoute(this._returnPath, this._returnPOI.anchor);
+    } else if (mode === "forward" && this._forwardPath && this._forwardPOI) {
+      this._state.path = this._forwardPath;
+      this._state.targetPOI = this._forwardPOI;
+      this._state.direction = "forward";
+      this._state.totalLengthM = this._forwardLengthM;
+      this._lastSegIdx = 0;
+      this._precomputedTurns = extractTurnEvents(this._forwardPath);
+      this.config.minimap.setRoute(this._forwardPath, this._forwardPOI.anchor);
+    }
   }
 
   /**
@@ -175,7 +237,16 @@ export class NavigationController {
     this._autoWalkDistAlongM = this._projTemp.distanceAlongPathM;
 
     // Update 3D route chevrons & vertical beacon
+    this._forwardPath = success.points;
+    this._forwardAnchor = targetPOI.anchor;
+    this._forwardLengthM = success.lengthM;
+    this._forwardPOI = targetPOI;
+    this._lastPlannedRoute = "forward";
+    this._directionMode = "forward";
+
     this.config.routeRenderer.setRoute(success.points, targetPOI.anchor, "forward");
+    this.config.routeRenderer.setVisibleDirection("forward");
+    this.config.guidanceHUD.setDirectionChip("forward");
 
     // Update minimap route polyline & debug overlay
     this.config.minimap.setRoute(success.points, targetPOI.anchor);
@@ -263,8 +334,14 @@ export class NavigationController {
       description: `Return navigation to ${targetName}`,
     };
 
-    // Clear forward route
-    this.config.routeRenderer.clear("forward");
+    this._returnPath = s.path;
+    this._returnAnchor = returnPOI.anchor;
+    this._returnLengthM = s.lengthM;
+    this._returnPOI = returnPOI;
+    this._lastPlannedRoute = "backward";
+    if (this._directionMode !== "both") {
+      this._directionMode = "backward";
+    }
 
     this._state = startNavigationRoute(
       this._state,
@@ -293,6 +370,8 @@ export class NavigationController {
 
     // Update 3D route chevrons (amber) & vertical beacon
     this.config.routeRenderer.setRoute(s.path, returnPOI.anchor, "backward");
+    this.config.routeRenderer.setVisibleDirection(this._directionMode);
+    this.config.guidanceHUD.setDirectionChip(this._directionMode);
 
     // Update minimap route polyline
     this.config.minimap.setRoute(s.path, returnPOI.anchor);
@@ -334,6 +413,17 @@ export class NavigationController {
 
     this.cancelAutoWalk("route cleared");
     this._state = clearActiveRoute(this._state);
+
+    this._forwardPath = null;
+    this._forwardAnchor = null;
+    this._forwardLengthM = 0;
+    this._forwardPOI = null;
+    this._returnPath = null;
+    this._returnAnchor = null;
+    this._returnLengthM = 0;
+    this._returnPOI = null;
+    this._directionMode = "forward";
+    this._lastPlannedRoute = "forward";
 
     this._lastSegIdx = 0;
     this._precomputedTurns = [];
@@ -467,8 +557,14 @@ export class NavigationController {
 
     if (distToAnchor <= this._state.arrivalDistanceThresholdM) {
       console.log(`[Navigation] Arrived at "${targetPOI.name}" (dist=${distToAnchor.toFixed(2)}m)`);
-      this.config.guidanceHUD.showArrival(targetPOI.name);
-      this.clearRoute();
+      if (this._state.direction === "backward" || targetPOI.id === "return_target") {
+        this.config.guidanceHUD.showArrival(targetPOI.name);
+        this.clearRoute();
+      } else {
+        this.cancelAutoWalk("reached destination");
+        this._state.status = "arrived";
+        this.config.guidanceHUD.showArrivalPrompt(targetPOI.name);
+      }
       return;
     }
 
@@ -521,7 +617,24 @@ export class NavigationController {
     }
 
     // 6. Update 3D floor route renderer (chevrons distance fade & beacon spin)
-    this.config.routeRenderer.update(this._projTemp.distanceAlongPathM, nowMs);
+    if (this._directionMode === "both" && this._forwardPath && this._returnPath) {
+      projectPlayerOnPath(this._forwardPath, cam.position.x, cam.position.z, this._projTemp);
+      projectPlayerOnPath(this._returnPath, cam.position.x, cam.position.z, this._projDualTemp);
+
+      const fwdRemM = this._projTemp.remainingDistanceM;
+      const fwdEta = Math.round(fwdRemM / WALK_SPEED_MPS);
+      const retRemM = this._projDualTemp.remainingDistanceM;
+      const retEta = Math.round(retRemM / WALK_SPEED_MPS);
+
+      this.config.guidanceHUD.updateDualMetrics(fwdRemM, fwdEta, retRemM, retEta);
+      this.config.routeRenderer.update(
+        this._projTemp.distanceAlongPathM,
+        nowMs,
+        this._projDualTemp.distanceAlongPathM
+      );
+    } else {
+      this.config.routeRenderer.update(this._projTemp.distanceAlongPathM, nowMs);
+    }
 
     // 7. Update HUD DOM
     this.config.guidanceHUD.update(this._state, this._instTemp);
@@ -591,9 +704,24 @@ export class NavigationController {
    * Advances auto-walk camera position along the smoothed path.
    */
   private stepAutoWalk(dt: number, nowMs: number): void {
-    const path = this._state.path;
-    const targetPOI = this._state.targetPOI;
-    if (!path || !targetPOI) return;
+    const activePath =
+      this._directionMode === "forward"
+        ? (this._forwardPath ?? this._state.path)
+        : this._directionMode === "backward"
+        ? (this._returnPath ?? this._state.path)
+        : (this._lastPlannedRoute === "backward" ? (this._returnPath ?? this._state.path) : (this._forwardPath ?? this._state.path));
+
+    const activePOI =
+      this._directionMode === "forward"
+        ? (this._forwardPOI ?? this._state.targetPOI)
+        : this._directionMode === "backward"
+        ? (this._returnPOI ?? this._state.targetPOI)
+        : (this._lastPlannedRoute === "backward" ? (this._returnPOI ?? this._state.targetPOI) : (this._forwardPOI ?? this._state.targetPOI));
+
+    if (!activePath || !activePOI) return;
+
+    const path = activePath;
+    const targetPOI = activePOI;
 
     const moveStep = WALK_SPEED_MPS * dt;
     this._autoWalkDistAlongM += moveStep;
