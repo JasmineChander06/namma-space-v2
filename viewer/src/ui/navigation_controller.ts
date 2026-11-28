@@ -134,16 +134,14 @@ export class NavigationController {
   }
 
   setDirectionMode(mode: GuidanceDirectionChip): void {
+    // If switching to backward/both but no return path exists yet, attempt to plan one.
+    // If planReturnRoute returns false (e.g. "already at start"), still apply the mode switch
+    // so the chip UI reflects the user's selection.
     if (mode === "backward" && !this._returnPath) {
       this.planReturnRoute();
-      return;
     }
     if (mode === "both" && !this._returnPath) {
       this.planReturnRoute();
-      this._directionMode = "both";
-      this.config.routeRenderer.setVisibleDirection("both");
-      this.config.guidanceHUD.setDirectionChip("both");
-      return;
     }
 
     this._directionMode = mode;
@@ -273,6 +271,9 @@ export class NavigationController {
     );
     this.config.guidanceHUD.update(this._state, this._instTemp);
 
+    // Re-enable Follow Route button (may have been disabled by a prior arrival)
+    this.config.guidanceHUD.setFollowButtonDisabled(false);
+
     console.log(
       `[Navigation] Route computed to "${targetPOI.name}": length=${success.lengthM.toFixed(
         2
@@ -316,6 +317,13 @@ export class NavigationController {
     }
 
     const s = result as ReturnRouteResult;
+
+    // 2b: If the return target is within arrival radius, the user is already at the start.
+    // Do not create a route — leave existing state unchanged.
+    if (s.lengthM < 0.5) {
+      this.config.showToast("You are already at the start");
+      return false;
+    }
     const targetName =
       s.fallbackTarget === "origin"
         ? (this._routeDestination?.name ? `Origin (${this._routeDestination.name})` : "Route Origin")
@@ -441,8 +449,14 @@ export class NavigationController {
    * Toggles Auto-Walk (Key G or HUD button).
    */
   toggleAutoWalk(): void {
+    // C1: In "arrived" state, Follow Route is disabled — show hint to return or clear.
+    if (this._state.status === "arrived") {
+      this.config.showToast("You have arrived. Press K to return or C to clear.");
+      return;
+    }
+    // C2: No route at all — give a helpful prompt instead of a generic error.
     if (!this.isActive() || !this._state.path) {
-      this.config.showToast("No active route to follow");
+      this.config.showToast("No route yet. Click a POI and press Navigate.");
       return;
     }
 

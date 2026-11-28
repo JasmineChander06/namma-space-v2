@@ -253,6 +253,7 @@ export class GuidanceHUD {
     this._isVisible = false;
     this.container.classList.add("hidden");
     this.hideArrivalBanner();
+    this.setFollowButtonDisabled(false);
   }
 
   get isVisible(): boolean {
@@ -332,6 +333,7 @@ export class GuidanceHUD {
 
   /**
    * Shows arrival prompt with Return button and Clear button.
+   * Disables Follow Route (G) button while in arrived state.
    */
   showArrivalPrompt(poiName: string): void {
     this.show();
@@ -341,6 +343,9 @@ export class GuidanceHUD {
     this.progressBarEl.style.width = "100%";
     this.distanceEl.textContent = "0.0 m";
     this.etaEl.textContent = "0 s";
+
+    // Disable Follow Route button — user is arrived, not navigating
+    this.setFollowButtonDisabled(true);
 
     // Show arrival toast banner
     const textEl = this.container.querySelector("#guidance-arrival-text");
@@ -362,6 +367,15 @@ export class GuidanceHUD {
 
   hideArrivalBanner(): void {
     this.arrivalToastEl.classList.add("hidden");
+  }
+
+  /**
+   * Greys out and disables the Follow Route (G) button.
+   * Called from showArrivalPrompt() (disable) and hide() / startNavigation() (re-enable).
+   */
+  setFollowButtonDisabled(disabled: boolean): void {
+    this.btnFollowEl.disabled = disabled;
+    this.btnFollowEl.classList.toggle("btn-follow-disabled", disabled);
   }
 
   private getInstructionIcon(type: string): string {

@@ -273,6 +273,10 @@ describe("Phase 14: Backward Path UI and Control Logic", () => {
       expect(navCtrl.getDirectionMode()).toBe("forward");
       expect(routeRenderer.isForwardVisible).toBe(true);
 
+      // Move camera to a walkable location far from origin so planReturnRoute
+      // produces a non-trivial path (> 0.5 m) and does not hit the "already at start" guard
+      camera.position.set(2.5, 1.45, 1.0);
+
       // Switch to backward
       navCtrl.setDirectionMode("backward");
       expect(navCtrl.getDirectionMode()).toBe("backward");
@@ -289,4 +293,158 @@ describe("Phase 14: Backward Path UI and Control Logic", () => {
       expect(routeRenderer.isReturnVisible).toBe(false);
     });
   });
+
+  // 6. Item 2b: "Already at start" guard
+  describe("6. Item 2b: Already-At-Start Guard", () => {
+    it("shows toast and returns false when return route length < 0.5 m", () => {
+      const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+      const routeRenderer = new RouteRenderer();
+      const guidanceHUD = new GuidanceHUD();
+      const toastMock = vi.fn();
+      const mockControls = { teleportTo: vi.fn(), currentYawRad: 0, currentYawDeg: 0 } as any;
+      const mockMinimap = { setRoute: vi.fn(), setDebugOverlay: vi.fn(), pulsePOI: vi.fn() } as any;
+
+      const navCtrl = new NavigationController({
+        navGrid: () => grid,
+        occupancy: () => occData,
+        camera,
+        controls: mockControls,
+        minimap: mockMinimap,
+        routeRenderer,
+        guidanceHUD,
+        showToast: toastMock,
+      });
+
+      const benchPOI = pois.find((p) => p.name === "bench")!;
+
+      // Navigate to bench from spawn — route origin is stored as spawn position
+      camera.position.set(1.771, 1.45, 3.523);
+      expect(navCtrl.startNavigation(benchPOI)).toBe(true);
+
+      // Now position camera at the EXACT route origin (spawn). The return route
+      // from origin back to origin will be < 0.5 m — should trigger the guard.
+      camera.position.set(1.771, 1.45, 3.523);
+      const result = navCtrl.planReturnRoute({ x: 1.771, z: 3.523 });
+
+      // Should have returned false and shown the toast
+      expect(result).toBe(false);
+      const toastCalls = toastMock.mock.calls.map((c: string[]) => c[0]);
+      expect(toastCalls.some((msg: string) => msg.includes("already at the start"))).toBe(true);
+    });
+  });
+
+  // 7. Item 2c: Route origin persists after arrival (clear) until new Navigate
+  describe("7. Item 2c: Route Origin Persists Through Clear", () => {
+    it("planReturnRoute after clear goes to original origin, not spawn fallback", () => {
+      const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+      const routeRenderer = new RouteRenderer();
+      const guidanceHUD = new GuidanceHUD();
+      const toastMock = vi.fn();
+      const mockControls = { teleportTo: vi.fn(), currentYawRad: 0, currentYawDeg: 0 } as any;
+      const mockMinimap = { setRoute: vi.fn(), setDebugOverlay: vi.fn(), pulsePOI: vi.fn() } as any;
+
+      const navCtrl = new NavigationController({
+        navGrid: () => grid,
+        occupancy: () => occData,
+        camera,
+        controls: mockControls,
+        minimap: mockMinimap,
+        routeRenderer,
+        guidanceHUD,
+        showToast: toastMock,
+      });
+
+      // 1. Navigate from a non-spawn origin to bench
+      const benchPOI = pois.find((p) => p.name === "bench")!;
+      // Position camera at a walkable cell far from spawn
+      camera.position.set(2.5, 1.45, 2.0);
+      expect(navCtrl.startNavigation(benchPOI)).toBe(true);
+
+      // 2. Simulate arrival: clear the route (as if user pressed C after arriving)
+      navCtrl.clearRoute();
+      expect(navCtrl.isActive()).toBe(false);
+
+      // 3. Now move camera to bench location (arrived there)
+      camera.position.set(benchPOI.anchor.x, 1.45, benchPOI.anchor.z);
+
+      // 4. planReturnRoute should use the stored origin (not spawn fallback)
+      const returnResult = navCtrl.planReturnRoute();
+      expect(returnResult).toBe(true);
+
+      const toastCalls = toastMock.mock.calls.map((c: string[]) => c[0]);
+      // Confirm it navigated to origin (not spawn fallback)
+      const usedOriginMsg = toastCalls.some(
+        (msg: string) => msg.includes("Origin") || msg.includes("Navigating return")
+      );
+      expect(usedOriginMsg).toBe(true);
+
+      // Confirm it did NOT show "already at start" (the return path is non-trivial)
+      const alreadyAtStart = toastCalls.some((msg: string) => msg.includes("already at the start"));
+      expect(alreadyAtStart).toBe(false);
+
+      // The return path must exist and be non-trivial
+      expect(navCtrl.isActive()).toBe(true);
+    });
+
+    it("G key (toggleAutoWalk) in arrived state shows correct hint toast", () => {
+      const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+      const routeRenderer = new RouteRenderer();
+      const guidanceHUD = new GuidanceHUD();
+      const toastMock = vi.fn();
+      const mockControls = { teleportTo: vi.fn(), currentYawRad: 0, currentYawDeg: 0 } as any;
+      const mockMinimap = { setRoute: vi.fn(), setDebugOverlay: vi.fn(), pulsePOI: vi.fn() } as any;
+
+      const navCtrl = new NavigationController({
+        navGrid: () => grid,
+        occupancy: () => occData,
+        camera,
+        controls: mockControls,
+        minimap: mockMinimap,
+        routeRenderer,
+        guidanceHUD,
+        showToast: toastMock,
+      });
+
+      // Manually force the arrived state via the route state
+      const benchPOI = pois.find((p) => p.name === "bench")!;
+      camera.position.set(1.771, 1.45, 3.523);
+      navCtrl.startNavigation(benchPOI);
+
+      // Simulate arrived by directly setting internal state status
+      (navCtrl as any)._state.status = "arrived";
+
+      // Pressing G while arrived should show the arrived hint
+      navCtrl.toggleAutoWalk();
+      const toastCalls = toastMock.mock.calls.map((c: string[]) => c[0]);
+      expect(toastCalls.some((msg: string) => msg.includes("You have arrived"))).toBe(true);
+    });
+
+    it("G key with no route shows 'No route yet' message", () => {
+      const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+      const routeRenderer = new RouteRenderer();
+      const guidanceHUD = new GuidanceHUD();
+      const toastMock = vi.fn();
+      const mockControls = { teleportTo: vi.fn(), currentYawRad: 0, currentYawDeg: 0 } as any;
+      const mockMinimap = { setRoute: vi.fn(), setDebugOverlay: vi.fn(), pulsePOI: vi.fn() } as any;
+
+      const navCtrl = new NavigationController({
+        navGrid: () => grid,
+        occupancy: () => occData,
+        camera,
+        controls: mockControls,
+        minimap: mockMinimap,
+        routeRenderer,
+        guidanceHUD,
+        showToast: toastMock,
+      });
+
+      // No navigation started at all — idle state
+      navCtrl.toggleAutoWalk();
+      const toastCalls = toastMock.mock.calls.map((c: string[]) => c[0]);
+      expect(
+        toastCalls.some((msg: string) => msg.includes("No route yet"))
+      ).toBe(true);
+    });
+  });
+
 });

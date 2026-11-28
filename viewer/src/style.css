@@ -1849,6 +1849,17 @@ html, body {
   box-shadow: 0 2px 10px rgba(234, 179, 8, 0.4);
 }
 
+/* Arrived state: Follow Route (G) is greyed and non-interactive */
+.btn-guidance-follow.btn-follow-disabled,
+.btn-guidance-follow:disabled {
+  background: rgba(100, 116, 139, 0.12);
+  border-color: rgba(100, 116, 139, 0.2);
+  color: rgba(148, 163, 184, 0.45);
+  cursor: not-allowed;
+  pointer-events: none;
+  box-shadow: none;
+}
+
 .btn-guidance-clear {
   background: rgba(239, 68, 68, 0.15);
   border: 1px solid rgba(239, 68, 68, 0.35);

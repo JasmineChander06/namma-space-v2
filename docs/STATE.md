@@ -1,6 +1,6 @@
 # Project State -- Namma Space
 
-> Last updated: 2026-11-28 (Phase 14)
+> Last updated: 2026-11-28 (Phase 14b)
 
 ## What Is Done
 
@@ -9,7 +9,7 @@
 - [x] `requirements.txt` created and dependencies installed in `.venv`.
 - [x] `docs/COMPETITION.md` written detailing Techfest Round 1 rules, deliverables, criteria, and dates.
 
-### Phase 14 (2026-11-28): Backward Path Controls & UI
+### Phase 14 (2026-11-28): Backward Path Controls & UI + Arrival HUD Polish
 
 #### Done
 - [x] **Key Audit & Controls Modal Update (`viewer/index.html`, `viewer/src/controls.ts`, `docs/STATE.md`)**:
@@ -23,11 +23,20 @@
   - Pressing `K` or clicking "Return" calls `planReturnRoute(currentPos, origin, spawn, door)`:
     - Renders amber path (`#FFB000`) with chevrons oriented toward destination and pulsing amber beacon.
     - Guidance HUD displays return destination name, remaining distance (m), and estimated walking time (s).
-    - Audio cues and turn-by-turn guidance activate for return heading.
+    - Turn-by-turn guidance activates for return heading.
+- [x] **Item 2b: "Already at start" guard**: if the computed return route is < 0.5 m (user is at the route origin), `planReturnRoute()` aborts with toast "You are already at the start" and leaves all existing state unchanged.
+- [x] **Item 2c: Route origin persists through arrival and Clear**: `_routeOrigin` is NOT cleared by `clearRoute()` or arrival. After arriving at a POI and pressing Clear, pressing Return (`K`) still routes back to the original navigation origin (`fallbackTarget: "origin"`, not spawn).
 - [x] **Arrival Prompt with Return Option (`viewer/src/ui/guidance_hud.ts`, `viewer/src/ui/navigation_controller.ts`)**:
   - When auto-walk or manual walking arrives at the forward destination ($\le 0.6$ m), HUD displays `"Arrived: <poi_name>"` alongside both "Return (K)" and "Clear (C)" action buttons.
+- [x] **C1: Follow Route (G) disabled in arrived state**:
+  - In the "Arrived" state, the Follow Route (`G`) button is visually greyed out and non-interactive (`.btn-follow-disabled` CSS class + `disabled` attribute).
+  - Pressing `G` while in arrived state shows toast: "You have arrived. Press K to return or C to clear."
+  - Follow button re-enables when new navigation starts (`startNavigation`) or HUD is hidden (`clearRoute`).
+- [x] **C2: Idle state G toast improved**:
+  - When no route is active at all and `G` is pressed, toast shows: "No route yet. Click a POI and press Navigate." (replaces the generic "No active route to follow").
 - [x] **Direction Chips (`viewer/src/ui/guidance_hud.ts`, `viewer/src/ui/route_renderer.ts`, `viewer/src/ui/navigation_controller.ts`)**:
   - Direction chip switcher in route HUD: `Forward` | `Backward` | `Both`.
+  - Switching chip always applies the mode (even if `planReturnRoute` is blocked by the guard).
   - When `Both` is selected, both forward (cyan `#00e5ff`) and return (amber `#FFB000`) routes render simultaneously in 3D using separate instanced meshes.
   - In `Both` mode, HUD presents dual metric rows showing distance and estimated walking time for each path independently.
 - [x] **Follow Route (`G`) and Clear (`C`) Mode Awareness**:
@@ -41,15 +50,13 @@
   - Releasing `V` smoothly returns the camera to original forward yaw.
   - Ignores `V` during active auto-walk; fully compatible with pointer lock.
 - [x] **Touch Controls Bar (`viewer/index.html`, `viewer/src/style.css`, `viewer/src/main.ts`)**:
-  - Added `#touch-controls-bar` with on-screen "Return" (`#btn-touch-return`) and "Look Back" (`#btn-touch-lookback`) touch buttons styled to match viewer HUD aesthetics.
+  - Added `#touch-controls-bar` with on-screen "Return" (`#btn-touch-return`) and "Look Back" (`#btn-touch-lookback`) touch buttons.
 - [x] **Tour Route Algorithm (`viewer/src/nav/return_route.ts`)**:
-  - Added `tourRoute(grid, pois, poiIds, direction)` to chain A* paths between consecutive POIs; supports forward and reverse traversal (`direction === "backward"`).
-  - UI tour buttons deferred until user confirms desired POI itinerary and order.
+  - `tourRoute(grid, pois, poiIds, direction)` chains A* paths between consecutive POIs; supports forward and reverse traversal. Tour UI deferred pending user POI selection.
 - [x] **Comprehensive Test Suite & Build Verification**:
-  - `viewer/test/controls.test.ts` updated with Section 6 testing Look-back yaw interpolation (0.25 s, 180°, zero translation) and key isolation (`K` vs `Ctrl+K`).
-  - Added `viewer/test/backward_ui.test.ts` (8 unit tests covering direction chips, dual metrics row, arrival prompt, return fallback chain, and tour route logic).
-  - **162 / 162 Vitest tests passing** across 8 test suites.
-  - Production build clean: `tsc && vite build` built `dist/` in 2.75s with zero errors.
+  - `viewer/test/backward_ui.test.ts` expanded from 8 to 12 tests: added 2b guard, 2c origin-persistence, arrived-state G toast, idle-state G toast.
+  - **166 / 166 Vitest tests passing** across 8 test suites.
+  - Production build clean: `tsc && vite build` built `dist/` in 3.53s with zero TypeScript errors.
 
 **Reproduce / Verify:**
 ```powershell
@@ -178,12 +185,14 @@ npx vite-node ../scripts/eval_backward.ts
 cd viewer; npm test; npm run build
 ```
 
-**Known Issues / TODOs after Phase 12:**
+**Known Issues / TODOs after Phase 14:**
 - COOP/COEP verified locally via `wrangler pages dev`, not yet deployed to live `namma-space-v2.pages.dev`.
-- Unused legacy re-export wrappers remaining in `viewer/src/nav/`: `astar.ts`, `smoother.ts` (re-export `./pathfinder`), and `index.ts` (camelCase filenames; left untouched while snake_case wrappers `nav_grid.ts` and `distance_field.ts` were removed).
+- Unused legacy re-export wrappers remaining in `viewer/src/nav/`: `astar.ts`, `smoother.ts` (re-export `./pathfinder`), and `index.ts` (left untouched).
 - `docs/reference/` untracked files need a clean-up commit (5 files + 1 deleted typo-PDF).
-- Blur diagnosis (`docs/BLUR_REPORT.md`) pending -- awaiting user clarification on Item 7 image comparison.
+- Blur diagnosis (`docs/BLUR_REPORT.md`) pending -- awaiting user clarification.
 - `deploy_v2.ps1` not yet run against live Cloudflare Pages.
+- Tour UI buttons (Tour / Tour reverse) deferred pending user POI selection.
+- `setDirectionMode("backward")` with no return path and "already at start" shows the toast but still switches the chip to Backward (intentional: chip reflects user intent even if no route is rendered).
 
 ---
 
