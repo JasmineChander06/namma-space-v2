@@ -1,10 +1,11 @@
 /**
  * route_renderer.ts
- * 3D floor route chevrons and vertical destination light beacon.
+ * 3D floor route chevrons, continuous floor ribbon, and vertical destination light beacon.
  * Pre-allocated Three.js instances with zero heap allocations during the render loop.
- * Visible through splats (depthTest: false, high renderOrder, slight transparency).
- * Supports forward (cyan) and backward (amber #FFB000) rendering simultaneously.
- * Chevrons point along direction of travel; beacon sits at the route target.
+ * Visible through splats (depthTest: false, high renderOrder, unlit opaque materials).
+ * Supports forward (cyan #00e5ff) and backward (amber #FFB000) rendering simultaneously.
+ * Chevrons point along direction of travel; continuous ribbon runs directly beneath.
+ * Destination beacon is thin and smoothly fades out (scale & opacity) when within 3m.
  */
 
 import * as THREE from "three";
@@ -12,9 +13,10 @@ import { NavGridPoint } from "../nav/navgrid";
 import { RouteDirection } from "../nav/route_state";
 
 const MAX_CHEVRON_INSTANCES = 350;
-const CHEVRON_SPACING_M = 0.20; // 20 cm spacing between chevrons
-const FADE_START_M = 12.0; // full opacity up to 12 m
-const FADE_END_M = 16.0;   // completely faded beyond 16 m
+const CHEVRON_SPACING_M = 0.60; // 0.60 m spacing between chevrons
+const FADE_START_M = 12.0;      // full opacity up to 12 m
+const FADE_END_M = 16.0;        // completely faded beyond 16 m
+const RIBBON_HALF_WIDTH_M = 0.06; // ~0.12 m total ribbon width
 
 export const FORWARD_CHEVRON_COLOR = 0x00e5ff; // Cyan
 export const BACKWARD_CHEVRON_COLOR = 0xffb000; // Amber #FFB000
@@ -22,10 +24,10 @@ export const BACKWARD_CHEVRON_COLOR = 0xffb000; // Amber #FFB000
 export class RouteRenderer {
   readonly group: THREE.Group;
 
-  // Shared geometry
+  // Shared chevron geometry (slightly larger arrow in XZ plane)
   private readonly _chevronGeometry: THREE.BufferGeometry;
 
-  // 1. Forward Instanced Chevrons on Floor (y = 0.03, Cyan)
+  // 1. Forward Instanced Chevrons on Floor (y = 0.030, Cyan)
   private readonly _chevronMesh: THREE.InstancedMesh;
   private readonly _chevronMaterial: THREE.MeshBasicMaterial;
   private readonly _baseColor = new THREE.Color(FORWARD_CHEVRON_COLOR);
@@ -35,6 +37,10 @@ export class RouteRenderer {
   private _destinationAnchor: NavGridPoint | null = null;
   private _lastProjectedProgressM = -999;
   private readonly _instanceDistAlongPath = new Float32Array(MAX_CHEVRON_INSTANCES);
+
+  // 1b. Forward Continuous Floor Ribbon (~0.12 m wide, y = 0.024)
+  private readonly _ribbonMesh: THREE.Mesh;
+  private readonly _ribbonMaterial: THREE.MeshBasicMaterial;
 
   // 2. Return / Backward Instanced Chevrons (y = 0.032, Amber #FFB000)
   private readonly _returnChevronMesh: THREE.InstancedMesh;
@@ -47,14 +53,18 @@ export class RouteRenderer {
   private _returnLastProjectedProgressM = -999;
   private readonly _returnInstanceDistAlongPath = new Float32Array(MAX_CHEVRON_INSTANCES);
 
-  // 3. Forward Destination Light Beacon (Green)
+  // 2b. Return Continuous Floor Ribbon (~0.12 m wide, y = 0.026)
+  private readonly _returnRibbonMesh: THREE.Mesh;
+  private readonly _returnRibbonMaterial: THREE.MeshBasicMaterial;
+
+  // 3. Forward Destination Light Beacon (Green, thin, fades within 3m)
   private readonly _beaconGroup: THREE.Group;
   private readonly _beaconCylinder: THREE.Mesh;
   private readonly _beaconCore: THREE.Mesh;
   private readonly _beaconMaterial: THREE.MeshBasicMaterial;
   private readonly _beaconCoreMaterial: THREE.MeshBasicMaterial;
 
-  // 4. Return Destination Light Beacon (Amber)
+  // 4. Return Destination Light Beacon (Amber, thin, fades within 3m)
   private readonly _returnBeaconGroup: THREE.Group;
   private readonly _returnBeaconCylinder: THREE.Mesh;
   private readonly _returnBeaconCore: THREE.Mesh;
@@ -69,28 +79,28 @@ export class RouteRenderer {
     this.group = new THREE.Group();
     this.group.name = "route_renderer_group";
 
-    // Build Chevron 2D Arrow Geometry in XZ plane
-    // Tip at (0, 0, -0.09), wings at (-0.065, 0, 0.065) and (0.065, 0, 0.065), notch at (0, 0, 0.02)
+    // Build Chevron 2D Arrow Geometry in XZ plane (slightly larger, unlit)
+    // Tip at (0, 0, -0.12), wings at (-0.085, 0, 0.075) and (0.085, 0, 0.075), notch at (0, 0, 0.025)
     const positions = new Float32Array([
       // Left triangle: tip, left wing, notch
-      0, 0, -0.09,
-      -0.065, 0, 0.065,
-      0, 0, 0.02,
+      0, 0, -0.12,
+      -0.085, 0, 0.075,
+      0, 0, 0.025,
       // Right triangle: tip, notch, right wing
-      0, 0, -0.09,
-      0, 0, 0.02,
-      0.065, 0, 0.065,
+      0, 0, -0.12,
+      0, 0, 0.025,
+      0.085, 0, 0.075,
     ]);
 
     this._chevronGeometry = new THREE.BufferGeometry();
     this._chevronGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     this._chevronGeometry.computeVertexNormals();
 
-    // 1. Forward mesh (Cyan)
+    // 1. Forward chevrons mesh (Cyan, unlit, opaque, renderOrder 9999)
     this._chevronMaterial = new THREE.MeshBasicMaterial({
       color: 0xffffff,
-      transparent: true,
-      opacity: 0.90,
+      transparent: false,
+      opacity: 1.0,
       depthTest: false,
       side: THREE.DoubleSide,
     });
@@ -111,11 +121,25 @@ export class RouteRenderer {
       this._chevronMesh.instanceColor.needsUpdate = true;
     }
 
-    // 2. Return mesh (Amber #FFB000)
+    // 1b. Forward continuous floor ribbon (~0.12 m wide, renderOrder 9997)
+    this._ribbonMaterial = new THREE.MeshBasicMaterial({
+      color: FORWARD_CHEVRON_COLOR,
+      transparent: false,
+      opacity: 1.0,
+      depthTest: false,
+      side: THREE.DoubleSide,
+    });
+    this._ribbonMesh = new THREE.Mesh(new THREE.BufferGeometry(), this._ribbonMaterial);
+    this._ribbonMesh.renderOrder = 9997;
+    this._ribbonMesh.frustumCulled = false;
+    this._ribbonMesh.visible = false;
+    this.group.add(this._ribbonMesh);
+
+    // 2. Return chevrons mesh (Amber #FFB000, unlit, opaque, renderOrder 9999)
     this._returnChevronMaterial = new THREE.MeshBasicMaterial({
       color: 0xffffff,
-      transparent: true,
-      opacity: 0.90,
+      transparent: false,
+      opacity: 1.0,
       depthTest: false,
       side: THREE.DoubleSide,
     });
@@ -136,12 +160,26 @@ export class RouteRenderer {
       this._returnChevronMesh.instanceColor.needsUpdate = true;
     }
 
-    // 3. Forward Beacon (Green)
+    // 2b. Return continuous floor ribbon (~0.12 m wide, renderOrder 9997)
+    this._returnRibbonMaterial = new THREE.MeshBasicMaterial({
+      color: BACKWARD_CHEVRON_COLOR,
+      transparent: false,
+      opacity: 1.0,
+      depthTest: false,
+      side: THREE.DoubleSide,
+    });
+    this._returnRibbonMesh = new THREE.Mesh(new THREE.BufferGeometry(), this._returnRibbonMaterial);
+    this._returnRibbonMesh.renderOrder = 9997;
+    this._returnRibbonMesh.frustumCulled = false;
+    this._returnRibbonMesh.visible = false;
+    this.group.add(this._returnRibbonMesh);
+
+    // 3. Forward Beacon (Green, thinner: radius 0.025..0.05, height 2.8)
     this._beaconGroup = new THREE.Group();
     this._beaconGroup.name = "destination_beacon_forward";
     this._beaconGroup.visible = false;
 
-    const cylGeo = new THREE.CylinderGeometry(0.08, 0.16, 2.8, 16, 1, true);
+    const cylGeo = new THREE.CylinderGeometry(0.025, 0.05, 2.8, 16, 1, true);
     this._beaconMaterial = new THREE.MeshBasicMaterial({
       color: 0x22c55e, // Bright green
       transparent: true,
@@ -154,7 +192,7 @@ export class RouteRenderer {
     this._beaconCylinder.renderOrder = 9998;
     this._beaconGroup.add(this._beaconCylinder);
 
-    const coreGeo = new THREE.CylinderGeometry(0.025, 0.04, 2.8, 8, 1, true);
+    const coreGeo = new THREE.CylinderGeometry(0.008, 0.016, 2.8, 8, 1, true);
     this._beaconCoreMaterial = new THREE.MeshBasicMaterial({
       color: 0xa7f3d0, // Mint / white-green
       transparent: true,
@@ -168,7 +206,7 @@ export class RouteRenderer {
     this._beaconGroup.add(this._beaconCore);
     this.group.add(this._beaconGroup);
 
-    // 4. Return Beacon (Amber)
+    // 4. Return Beacon (Amber, thinner: radius 0.025..0.05, height 2.8)
     this._returnBeaconGroup = new THREE.Group();
     this._returnBeaconGroup.name = "destination_beacon_return";
     this._returnBeaconGroup.visible = false;
@@ -200,38 +238,189 @@ export class RouteRenderer {
   }
 
   get isVisible(): boolean {
-    return this._activeCount > 0 || this._returnActiveCount > 0;
+    return this.isForwardVisible || this.isReturnVisible;
   }
 
   get isForwardVisible(): boolean {
-    return this._activeCount > 0;
+    return this._chevronMesh.visible && this._activeCount > 0;
   }
 
   get isReturnVisible(): boolean {
-    return this._returnActiveCount > 0;
+    return this._returnChevronMesh.visible && this._returnActiveCount > 0;
+  }
+
+  get isRibbonVisible(): boolean {
+    return this._ribbonMesh.visible;
+  }
+
+  get isReturnRibbonVisible(): boolean {
+    return this._returnRibbonMesh.visible;
+  }
+
+  get chevronMaterial(): THREE.MeshBasicMaterial {
+    return this._chevronMaterial;
+  }
+
+  get returnChevronMaterial(): THREE.MeshBasicMaterial {
+    return this._returnChevronMaterial;
+  }
+
+  get ribbonMaterial(): THREE.MeshBasicMaterial {
+    return this._ribbonMaterial;
+  }
+
+  get returnRibbonMaterial(): THREE.MeshBasicMaterial {
+    return this._returnRibbonMaterial;
   }
 
   /**
-   * Sets visibility of forward and backward route meshes and beacons.
+   * Sets transparency and depthTest configuration for A/B testing.
+   */
+  setMaterialConfig(opts: {
+    transparent?: boolean;
+    chevronsTransparent?: boolean;
+    ribbonTransparent?: boolean;
+    chevronsDepthTest?: boolean;
+    ribbonDepthTest?: boolean;
+  }): void {
+    if (opts.transparent !== undefined) {
+      this._chevronMaterial.transparent = opts.transparent;
+      this._returnChevronMaterial.transparent = opts.transparent;
+      this._ribbonMaterial.transparent = opts.transparent;
+      this._returnRibbonMaterial.transparent = opts.transparent;
+      this._chevronMaterial.opacity = opts.transparent ? 0.90 : 1.0;
+      this._returnChevronMaterial.opacity = opts.transparent ? 0.90 : 1.0;
+      this._ribbonMaterial.opacity = opts.transparent ? 0.85 : 1.0;
+      this._returnRibbonMaterial.opacity = opts.transparent ? 0.85 : 1.0;
+    }
+    if (opts.chevronsTransparent !== undefined) {
+      this._chevronMaterial.transparent = opts.chevronsTransparent;
+      this._returnChevronMaterial.transparent = opts.chevronsTransparent;
+      this._chevronMaterial.opacity = opts.chevronsTransparent ? 0.90 : 1.0;
+      this._returnChevronMaterial.opacity = opts.chevronsTransparent ? 0.90 : 1.0;
+    }
+    if (opts.ribbonTransparent !== undefined) {
+      this._ribbonMaterial.transparent = opts.ribbonTransparent;
+      this._returnRibbonMaterial.transparent = opts.ribbonTransparent;
+      this._ribbonMaterial.opacity = opts.ribbonTransparent ? 0.85 : 1.0;
+      this._returnRibbonMaterial.opacity = opts.ribbonTransparent ? 0.85 : 1.0;
+    }
+    if (opts.chevronsDepthTest !== undefined) {
+      this._chevronMaterial.depthTest = opts.chevronsDepthTest;
+      this._returnChevronMaterial.depthTest = opts.chevronsDepthTest;
+    }
+    if (opts.ribbonDepthTest !== undefined) {
+      this._ribbonMaterial.depthTest = opts.ribbonDepthTest;
+      this._returnRibbonMaterial.depthTest = opts.ribbonDepthTest;
+    }
+    this._chevronMaterial.needsUpdate = true;
+    this._returnChevronMaterial.needsUpdate = true;
+    this._ribbonMaterial.needsUpdate = true;
+    this._returnRibbonMaterial.needsUpdate = true;
+  }
+
+  /**
+   * Sets visibility of forward and backward route meshes, ribbons, and beacons.
    */
   setVisibleDirection(dir: "forward" | "backward" | "both"): void {
     if (dir === "forward") {
       this._chevronMesh.visible = this._activeCount > 0;
+      this._ribbonMesh.visible = this._activeCount > 0;
       this._beaconGroup.visible = this._destinationAnchor !== null;
       this._returnChevronMesh.visible = false;
+      this._returnRibbonMesh.visible = false;
       this._returnBeaconGroup.visible = false;
     } else if (dir === "backward") {
       this._chevronMesh.visible = false;
+      this._ribbonMesh.visible = false;
       this._beaconGroup.visible = false;
       this._returnChevronMesh.visible = this._returnActiveCount > 0;
+      this._returnRibbonMesh.visible = this._returnActiveCount > 0;
       this._returnBeaconGroup.visible = this._returnDestinationAnchor !== null;
     } else {
       // both
       this._chevronMesh.visible = this._activeCount > 0;
+      this._ribbonMesh.visible = this._activeCount > 0;
       this._beaconGroup.visible = this._destinationAnchor !== null;
       this._returnChevronMesh.visible = this._returnActiveCount > 0;
+      this._returnRibbonMesh.visible = this._returnActiveCount > 0;
       this._returnBeaconGroup.visible = this._returnDestinationAnchor !== null;
     }
+  }
+
+  /**
+   * Builds continuous ribbon geometry under chevrons along path.
+   * Total width is 2 * halfWidth (~0.12 m).
+   */
+  private buildRibbonGeometry(path: NavGridPoint[], floorY: number, halfWidth = RIBBON_HALF_WIDTH_M): THREE.BufferGeometry {
+    const geo = new THREE.BufferGeometry();
+    const n = path.length;
+    if (n < 2) return geo;
+
+    const vertexCount = n * 2;
+    const positions = new Float32Array(vertexCount * 3);
+    const indexCount = (n - 1) * 6;
+    const indices = new Uint16Array(indexCount);
+
+    for (let i = 0; i < n; i++) {
+      let dx = 0;
+      let dz = 0;
+      if (i === 0) {
+        dx = path[1].x - path[0].x;
+        dz = path[1].z - path[0].z;
+      } else if (i === n - 1) {
+        dx = path[n - 1].x - path[n - 2].x;
+        dz = path[n - 1].z - path[n - 2].z;
+      } else {
+        dx = path[i + 1].x - path[i - 1].x;
+        dz = path[i + 1].z - path[i - 1].z;
+      }
+
+      const len = Math.hypot(dx, dz);
+      let nx = 0;
+      let nz = 1;
+      if (len > 1e-5) {
+        // Normal perpendicular to tangent on XZ plane
+        nx = -dz / len;
+        nz = dx / len;
+      }
+
+      const p = path[i];
+      // Left vertex
+      const idxLeft = i * 2;
+      positions[idxLeft * 3] = p.x + nx * halfWidth;
+      positions[idxLeft * 3 + 1] = floorY;
+      positions[idxLeft * 3 + 2] = p.z + nz * halfWidth;
+
+      // Right vertex
+      const idxRight = i * 2 + 1;
+      positions[idxRight * 3] = p.x - nx * halfWidth;
+      positions[idxRight * 3 + 1] = floorY;
+      positions[idxRight * 3 + 2] = p.z - nz * halfWidth;
+    }
+
+    let ptr = 0;
+    for (let i = 0; i < n - 1; i++) {
+      const v0 = i * 2;
+      const v1 = i * 2 + 1;
+      const v2 = (i + 1) * 2;
+      const v3 = (i + 1) * 2 + 1;
+
+      // Triangle 1: v0, v1, v2
+      indices[ptr++] = v0;
+      indices[ptr++] = v1;
+      indices[ptr++] = v2;
+
+      // Triangle 2: v1, v3, v2
+      indices[ptr++] = v1;
+      indices[ptr++] = v3;
+      indices[ptr++] = v2;
+    }
+
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geo.setIndex(new THREE.BufferAttribute(indices, 1));
+    geo.computeVertexNormals();
+    return geo;
   }
 
   /**
@@ -259,6 +448,9 @@ export class RouteRenderer {
         this._returnInstanceDistAlongPath,
         0.032
       );
+      this._returnRibbonMesh.geometry.dispose();
+      this._returnRibbonMesh.geometry = this.buildRibbonGeometry(path, 0.026);
+      this._returnRibbonMesh.visible = this._returnActiveCount > 0;
       this._returnLastProjectedProgressM = -999;
     } else {
       this._pathPoints = path;
@@ -272,6 +464,9 @@ export class RouteRenderer {
         this._instanceDistAlongPath,
         0.030
       );
+      this._ribbonMesh.geometry.dispose();
+      this._ribbonMesh.geometry = this.buildRibbonGeometry(path, 0.024);
+      this._ribbonMesh.visible = this._activeCount > 0;
       this._lastProjectedProgressM = -999;
     }
   }
@@ -292,7 +487,11 @@ export class RouteRenderer {
       this._destinationAnchor = null;
       this._activeCount = 0;
       this._chevronMesh.count = 0;
+      this._ribbonMesh.geometry.dispose();
+      this._ribbonMesh.geometry = new THREE.BufferGeometry();
+      this._ribbonMesh.visible = false;
       this._beaconGroup.visible = false;
+      this._beaconGroup.scale.set(1, 1, 1);
       this._lastProjectedProgressM = -999;
     }
 
@@ -301,7 +500,11 @@ export class RouteRenderer {
       this._returnDestinationAnchor = null;
       this._returnActiveCount = 0;
       this._returnChevronMesh.count = 0;
+      this._returnRibbonMesh.geometry.dispose();
+      this._returnRibbonMesh.geometry = new THREE.BufferGeometry();
+      this._returnRibbonMesh.visible = false;
       this._returnBeaconGroup.visible = false;
+      this._returnBeaconGroup.scale.set(1, 1, 1);
       this._returnLastProjectedProgressM = -999;
     }
   }
@@ -321,7 +524,7 @@ export class RouteRenderer {
   }
 
   /**
-   * Lays out chevrons along path with consistent spacing pointing in direction of travel.
+   * Lays out chevrons along path with consistent ~0.60 m spacing pointing in direction of travel.
    */
   private layoutChevrons(
     path: NavGridPoint[],
@@ -383,10 +586,16 @@ export class RouteRenderer {
   /**
    * Render loop update:
    * - Animates beacon rotation and gentle breathing pulse
+   * - Fades out beacon (scale & opacity) within ~3m so it never blocks camera view
    * - Fades chevrons beyond 12 m from player's progress
    * - ZERO heap allocation per frame.
    */
-  update(playerProgressM: number, nowMs: number, returnProgressM?: number): void {
+  update(
+    playerProgressM: number,
+    nowMs: number,
+    returnProgressM?: number,
+    cameraPos?: { x: number; y: number; z: number }
+  ): void {
     const spinAngle = (nowMs * 0.001) % (Math.PI * 2);
     const pulse = 0.45 + 0.15 * Math.sin(nowMs * 0.004);
 
@@ -394,7 +603,17 @@ export class RouteRenderer {
     if (this._activeCount > 0) {
       this._beaconCylinder.rotation.y = spinAngle;
       this._beaconCore.rotation.y = -spinAngle * 1.5;
-      this._beaconMaterial.opacity = pulse;
+
+      // Beacon proximity fade: fade out within ~3 m
+      let fwdDist = 999;
+      if (cameraPos && this._destinationAnchor) {
+        fwdDist = Math.hypot(cameraPos.x - this._destinationAnchor.x, cameraPos.z - this._destinationAnchor.z);
+      }
+      const fwdFade = fwdDist < 3.0 ? Math.max(0, Math.min(1, fwdDist / 3.0)) : 1.0;
+      const fwdScale = Math.max(0.001, fwdFade);
+      this._beaconGroup.scale.set(fwdScale, fwdScale, fwdScale);
+      this._beaconMaterial.opacity = pulse * fwdFade;
+      this._beaconCoreMaterial.opacity = 0.85 * fwdFade;
 
       const distDelta = Math.abs(playerProgressM - this._lastProjectedProgressM);
       if (distDelta >= 0.15 || this._lastProjectedProgressM < 0) {
@@ -414,7 +633,17 @@ export class RouteRenderer {
     if (this._returnActiveCount > 0) {
       this._returnBeaconCylinder.rotation.y = spinAngle;
       this._returnBeaconCore.rotation.y = -spinAngle * 1.5;
-      this._returnBeaconMaterial.opacity = pulse;
+
+      // Return beacon proximity fade: fade out within ~3 m
+      let retDist = 999;
+      if (cameraPos && this._returnDestinationAnchor) {
+        retDist = Math.hypot(cameraPos.x - this._returnDestinationAnchor.x, cameraPos.z - this._returnDestinationAnchor.z);
+      }
+      const retFade = retDist < 3.0 ? Math.max(0, Math.min(1, retDist / 3.0)) : 1.0;
+      const retScale = Math.max(0.001, retFade);
+      this._returnBeaconGroup.scale.set(retScale, retScale, retScale);
+      this._returnBeaconMaterial.opacity = pulse * retFade;
+      this._returnBeaconCoreMaterial.opacity = 0.85 * retFade;
 
       const retProgress = returnProgressM !== undefined ? returnProgressM : playerProgressM;
       const retDelta = Math.abs(retProgress - this._returnLastProjectedProgressM);

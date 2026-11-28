@@ -1083,6 +1083,106 @@ async function loadScene() {
 
   // Update stats panel values
   updateStatsDOM();
+
+  // Route Visuals A/B Test automated runner (Phase 15)
+  if (typeof window !== "undefined") {
+    (window as any).__runRouteVisualsTest = async () => {
+      console.log("[RouteVisuals] Starting automated A/B route visual tests...");
+      controls.teleportTo(1.771, 1.45, 3.523, 0.45, -0.25);
+
+      const targetPOI = activePOIs.find((p) => p.name === "bench") || activePOIs[0];
+      if (targetPOI && navController) {
+        navController.startNavigation(targetPOI);
+      }
+
+      const captureCanvas = (): string => {
+        renderer.render(scene, camera);
+        return renderer.domElement.toDataURL("image/png");
+      };
+
+      const save = async (name: string, dataUrl: string) => {
+        try {
+          await fetch("/api/save-screenshot", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, data: dataUrl }),
+          });
+          console.log(`[RouteVisuals] Saved ${name}`);
+        } catch (e) {
+          console.error(`[RouteVisuals] Failed to save ${name}`, e);
+        }
+      };
+
+      await new Promise((r) => setTimeout(r, 600));
+
+      // A. Chevrons: transparent = true vs false at same camera pose
+      routeRenderer.setMaterialConfig({ transparent: true, ribbonDepthTest: false });
+      renderer.render(scene, camera);
+      await save("chevrons_transparent_true.png", captureCanvas());
+
+      routeRenderer.setMaterialConfig({ transparent: false, ribbonDepthTest: false });
+      renderer.render(scene, camera);
+      await save("chevrons_transparent_false.png", captureCanvas());
+
+      // B. Ribbon: depthTest = true vs false at same camera pose
+      routeRenderer.setMaterialConfig({ transparent: false, ribbonDepthTest: true });
+      renderer.render(scene, camera);
+      await save("ribbon_depthTest_on.png", captureCanvas());
+
+      routeRenderer.setMaterialConfig({ transparent: false, ribbonDepthTest: false });
+      renderer.render(scene, camera);
+      await save("ribbon_depthTest_off.png", captureCanvas());
+
+      // C. Both routes rendered together (cyan forward + amber return)
+      if (navController) {
+        navController.setDirectionMode("both");
+      }
+      renderer.render(scene, camera);
+      await save("both_routes_overview.png", captureCanvas());
+
+      // D. Beacon proximity fade (< 3m from destination)
+      if (targetPOI) {
+        controls.teleportTo(targetPOI.anchor.x, 1.45, targetPOI.anchor.z - 1.8, 0, -0.1);
+        routeRenderer.update(10, performance.now(), undefined, camera.position);
+      }
+      renderer.render(scene, camera);
+      await save("beacon_proximity_fade.png", captureCanvas());
+
+      // Save Telemetry report
+      try {
+        await fetch("/api/save-screenshot", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: "telemetry.json",
+            json: {
+              fps: currentFps,
+              frameTimeMs: currentFrameTimeMs,
+              splats: loadedSplatsCount,
+              quality: QUALITY_PRESETS[activeQualityTier].label,
+              timestamp: new Date().toISOString(),
+            },
+          }),
+        });
+      } catch (e) {
+        console.error("[RouteVisuals] Failed to save telemetry.json", e);
+      }
+
+      // Restore preferred crisper settings: transparent: false, depthTest: false
+      routeRenderer.setMaterialConfig({ transparent: false, ribbonDepthTest: false });
+      if (navController) {
+        navController.setDirectionMode("forward");
+      }
+      controls.teleportTo(1.771, 1.45, 3.523, 0, 0);
+      console.log("[RouteVisuals] All A/B test screenshots and telemetry saved successfully!");
+    };
+
+    if (window.location.search.includes("routeTests=true")) {
+      setTimeout(() => {
+        (window as any).__runRouteVisualsTest();
+      }, 1500);
+    }
+  }
 }
 
 // Setup Retry Button

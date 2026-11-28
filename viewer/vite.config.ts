@@ -23,5 +23,41 @@ export default defineConfig({
         }
       },
     },
+    {
+      name: "route-test-screenshot-endpoint",
+      configureServer(server) {
+        server.middlewares.use("/api/save-screenshot", (req, res) => {
+          if (req.method === "POST") {
+            let body = "";
+            req.on("data", (chunk) => {
+              body += chunk;
+            });
+            req.on("end", () => {
+              try {
+                const { name, data, json } = JSON.parse(body);
+                const outDir = path.resolve(__dirname, "../docs/reference/route-tests");
+                if (!fs.existsSync(outDir)) {
+                  fs.mkdirSync(outDir, { recursive: true });
+                }
+                if (json) {
+                  fs.writeFileSync(path.join(outDir, name), JSON.stringify(json, null, 2), "utf-8");
+                } else if (data) {
+                  const base64Data = data.replace(/^data:image\/\w+;base64,/, "");
+                  fs.writeFileSync(path.join(outDir, name), Buffer.from(base64Data, "base64"));
+                }
+                res.setHeader("Content-Type", "application/json");
+                res.end(JSON.stringify({ ok: true, name }));
+              } catch (e: any) {
+                res.statusCode = 500;
+                res.end(JSON.stringify({ error: e.message }));
+              }
+            });
+          } else {
+            res.statusCode = 404;
+            res.end();
+          }
+        });
+      },
+    },
   ],
 });

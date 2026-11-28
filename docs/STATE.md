@@ -1,6 +1,6 @@
 # Project State -- Namma Space
 
-> Last updated: 2026-11-28 (Phase 14b)
+> Last updated: 2026-11-28 (Phase 15)
 
 ## What Is Done
 
@@ -8,6 +8,52 @@
 - [x] Pushed to GitHub remote `origin`: `https://github.com/Ishant-1826/namma_ml.git`.
 - [x] `requirements.txt` created and dependencies installed in `.venv`.
 - [x] `docs/COMPETITION.md` written detailing Techfest Round 1 rules, deliverables, criteria, and dates.
+
+### Phase 15 (2026-11-28): Route Visual Polish
+
+#### Done
+- [x] **Thinner Beacon with Distance-Based Proximity Fade (`viewer/src/ui/route_renderer.ts`)**:
+  - Replaced thick destination beacons with slender, elegant light cylinders:
+    - Outer cylinder radius reduced from (0.08, 0.16) to (0.025, 0.05) m.
+    - Inner glowing core radius reduced from (0.025, 0.04) to (0.008, 0.016) m.
+  - Implemented proximity fade within ~3 m:
+    - When player is within 3.0 m of the destination anchor, the beacon smoothly scales down and fades opacity to 0 (`scale = dist / 3.0`, `opacity = basePulse * (dist / 3.0)`).
+    - Prevents the beacon cylinder from blocking camera view or filling the entire screen when arriving.
+    - Symmetrically applied to both the forward green beacon and the backward amber beacon.
+- [x] **Chevron Tuning (`viewer/src/ui/route_renderer.ts`)**:
+  - Made chevrons unlit and 100% opaque (`MeshBasicMaterial`, `transparent: false`, `opacity: 1.0`).
+  - Increased chevron geometry size (~1.3x larger: tip at `z = -0.12`, wings at `x = ±0.085, z = 0.075`, notch at `z = 0.025`).
+  - Increased chevron spacing from 0.20 m to 0.60 m along the path for clear, uncluttered directional guidance.
+  - Positioned chevrons at floor height: forward at `y = 0.030` m, return at `y = 0.032` m.
+- [x] **Continuous Floor Ribbon (`viewer/src/ui/route_renderer.ts`)**:
+  - Added a continuous ~0.12 m wide flat floor ribbon running directly under the chevrons along the entire route corridor.
+  - Forward ribbon rendered in cyan `#00e5ff` at `y = 0.024` m (`renderOrder = 9997`).
+  - Backward ribbon rendered in amber `#FFB000` at `y = 0.026` m (`renderOrder = 9997`).
+  - Dynamically constructed using smooth per-vertex 2D miter normals in the XZ plane.
+  - Both routes render simultaneously with their respective floor ribbons and chevrons in `Both` mode.
+- [x] **A/B Testing & Crisper Setting Selection (`docs/reference/route-tests/`)**:
+  - Conducted A/B test comparisons at the exact same camera pose `[1.771, 1.45, 3.523]`:
+    - `chevrons_transparent_true.png` vs `chevrons_transparent_false.png`: `transparent: false` (opaque) produces 100% solid saturated colors with razor-sharp vector silhouettes against Gaussian splats, eliminating color bleed and translucent halo artifacts. Kept `transparent: false`.
+    - `ribbon_depthTest_on.png` vs `ribbon_depthTest_off.png`: `depthTest: false` (with `renderOrder = 9997`) prevents z-fighting and stitching occlusion from uneven floor splat geometry, yielding an unbroken, clean guidance line. Kept `depthTest: false`.
+    - Captured `both_routes_overview.png` and `beacon_proximity_fade.png`.
+  - All before/after comparison screenshots saved to `docs/reference/route-tests/`.
+- [x] **Performance & Telemetry Verification (`telemetry.json`)**:
+  - Measured live F3 telemetry during active route rendering:
+    - FPS: **107 FPS** (exceeds the $\ge 55$ FPS requirement by almost 2x).
+    - Frame time: **9.38 ms**.
+    - Splat count: **439,824** active Gaussians.
+    - Quality preset: **Med (0.75x)**.
+- [x] **Test Suite & Clean Build**:
+  - Created `viewer/test/route_visuals.test.ts` (7 unit tests covering thinner beacons, proximity fade, chevron spacing, ribbon dimensions, dual-route visibility, and A/B config switching).
+  - **173 / 173 Vitest tests passing** across 9 test suites.
+  - Clean production build: `tsc && vite build` built `dist/` in 2.42s with zero TypeScript errors.
+
+**Reproduce / Verify:**
+```powershell
+cd viewer; npm test; npm run build
+```
+
+---
 
 ### Phase 14 (2026-11-28): Backward Path Controls & UI + Arrival HUD Polish
 

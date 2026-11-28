@@ -644,10 +644,16 @@ export class NavigationController {
       this.config.routeRenderer.update(
         this._projTemp.distanceAlongPathM,
         nowMs,
-        this._projDualTemp.distanceAlongPathM
+        this._projDualTemp.distanceAlongPathM,
+        cam.position
       );
     } else {
-      this.config.routeRenderer.update(this._projTemp.distanceAlongPathM, nowMs);
+      this.config.routeRenderer.update(
+        this._projTemp.distanceAlongPathM,
+        nowMs,
+        undefined,
+        cam.position
+      );
     }
 
     // 7. Update HUD DOM
