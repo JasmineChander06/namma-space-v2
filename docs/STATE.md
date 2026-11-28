@@ -9,6 +9,21 @@
 - [x] `requirements.txt` created and dependencies installed in `.venv`.
 - [x] `docs/COMPETITION.md` written detailing Techfest Round 1 rules, deliverables, criteria, and dates.
 
+### Phase 11 (2026-11-28): Rules & POI/Navigation Discovery + Merge
+
+- [x] Appended standing rules 11–13 to `AGENTS.md`: Round 1 Pages & `namma-ml-viewer-r2` protection (deploy only via `scripts/deploy_v2.ps1` to `namma-space-v2`), push only to `origin` on `round2-backward-path`, and key-binding + controls-modal + Windows ASCII/PATH rules.
+- [x] Fetched `upstream` and grepped all branches (`HEAD`, `origin/main`, `upstream/main`, `upstream/round2-poi-navigation`); confirmed all Round 2 POI/search/routing/route_renderer code lived on `upstream/round2-poi-navigation` (`a10037f..924bab2`).
+- [x] Merged `upstream/round2-poi-navigation` cleanly into `round2-backward-path` (merge commit `2873813`, zero conflicts; preserved v2 `AGENTS.md`, `COMPETITION.md`, `AUDIT_ROUND2.md`, `configs/default.yaml`, and deploy scripts).
+- [x] Verified Vitest (`140 / 140` tests passed across 6 suites), `tsc && vite build` (`dist/` built cleanly), and live local Vite dev server on `http://127.0.0.1:5173/` (`/` `200`, `/scene/poi.json` `200`, `/scene/scene.json` `200`, `/scene/occupancy.json` `200`, `/scene/scene.v1.spz` `200`).
+- [x] Audited all active key bindings across `viewer/src/main.ts`, `controls.ts`, `search_bar.ts`, `poi_authoring.ts` vs `viewer/index.html` controls modal, and documented remaining Round 2 gaps (`viewer/index.html` controls modal missing `/`/`Ctrl+K`/`G`/`C`/`O`, missing COOP/COEP in `_headers`, blur diagnosis pending).
+
+**Reproduce / Verify:**
+```powershell
+cd viewer ; npm test ; npm run build
+```
+
+---
+
 ### Phase 10 (2026-11-28): Round 2 Rebaseline & Audit
 
 - [x] `docs/COMPETITION.md` updated from `docs/reference/namma space.pdf` with full **Round 2** scope/deliverables/criteria (deadline 30 Nov 2026) and **Round 3** schedule/deliverables/weights (16–17 Dec 2026 at IIT Bombay; AR navigation 10% bonus; Juspay incentive).

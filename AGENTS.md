@@ -41,3 +41,11 @@ All AI agents (and human contributors) working in this repo **must** follow thes
 10. When making scope or priority decisions, read `docs/COMPETITION.md`.
     - **Round 2** (deadline 30 Nov 2026) is judged on: spatial indexing & POI tagging, pathfinding accuracy, search UI & transition, and code cleanliness & repo setup.
     - **Round 3** (16–17 Dec 2026): on-site capture of an IIT Bombay venue, live pitch & Q&A; AR navigation is a 10% bonus.
+
+## Deployment, Git & Viewer Rules
+
+11. **Never deploy to or modify the Round 1 Pages project (`namma-ml-viewer`) or the workers.dev project (`namma-ml-viewer-r2`).** v2 deploys only via `scripts/deploy_v2.ps1` to `namma-space-v2`.
+12. **Never push to any remote except `origin`; work only on branch `round2-backward-path`.**
+13. **Key bindings & Windows tooling**:
+    - Before binding a key, check the viewer's key handler and the controls modal, and update the modal.
+    - Windows/PowerShell: ASCII-only console output; if a tool is not found, refresh PATH from the registry before concluding it is missing.
