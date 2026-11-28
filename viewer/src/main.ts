@@ -20,9 +20,6 @@ import { GuidanceHUD } from "./ui/guidance_hud";
 import { NavigationController } from "./ui/navigation_controller";
 import { BreadcrumbTrail } from "./nav/route_state";
 import { BreadcrumbRenderer } from "./ui/breadcrumb_renderer";
-import { CapturePathController } from "./nav/capture_path";
-import { CapturePathPanel } from "./ui/capture_path_panel";
-import { CapturePathRenderer } from "./ui/capture_path_renderer";
 
 // Asset base from Vite env (default empty = same origin)
 const ASSET_BASE = (import.meta.env.VITE_ASSET_BASE || "/scene").replace(/\/+$/, "");
@@ -179,11 +176,6 @@ let navGrid: NavGrid | null = null;
 let spatialIndex: SpatialIndex | null = null;
 let activePOIs: POI[] = [];
 
-// Capture path
-let capturePathCtrl: CapturePathController;
-let capturePathPanel: CapturePathPanel;
-let capturePathRenderer: CapturePathRenderer;
-
 /**
  * Single exported navigation callback for Phase 5.
  * Begins path guidance to target POI.
@@ -199,46 +191,6 @@ export function onNavigateRequested(poi: POI, distanceM?: number): void {
   }
   if (navController) {
     navController.startNavigation(poi);
-  }
-}
-
-/**
- * Phase 14d: Start following the capture path in the given direction.
- * Shows the panel and fires the CapturePathController.
- */
-function _syncCapturePathPanel(): void {
-  if (!capturePathCtrl || !capturePathPanel) return;
-  const st = capturePathCtrl.state;
-  capturePathPanel.updateFollowing(
-    st.status,
-    st.direction,
-    st.viewMode,
-    capturePathCtrl.getLegInfo(),
-    st.keepCaptureGaze
-  );
-}
-
-function _startCaptureFollow(direction: "forward" | "reverse"): void {
-  if (!capturePathCtrl || !capturePathCtrl.isLoaded) {
-    if (searchBar) searchBar.showToast("Capture path not loaded yet.");
-    return;
-  }
-  if (navController && navController.isActive()) {
-    navController.clearRoute();
-  }
-  const cam = camera;
-  const ok = capturePathCtrl.start(direction, cam.position.x, cam.position.z);
-  if (!ok) return;
-
-  const st = capturePathCtrl.state;
-  const fwdPoly = direction === "forward" ? st.activePath : capturePathCtrl.getForwardPolyline();
-  const revPoly = direction === "reverse" ? st.activePath : capturePathCtrl.getReversePolyline();
-  capturePathRenderer.setCaptureRoutes(fwdPoly, revPoly, st.activeWaypoints, st.viewMode);
-  _syncCapturePathPanel();
-
-  if (searchBar) {
-    const dirLabel = direction === "forward" ? "forward (A to D)" : "in reverse (D to A)";
-    searchBar.showToast(`Following capture path ${dirLabel} (G to pause)`);
   }
 }
 
@@ -583,66 +535,6 @@ function initGraphics() {
   breadcrumbTrail = new BreadcrumbTrail(60, 0.5);
   breadcrumbRenderer = new BreadcrumbRenderer(scene);
 
-  // Phase 14d: Capture Path panel + controller + renderer
-  capturePathCtrl = new CapturePathController({
-    onLegChanged: () => {
-      _syncCapturePathPanel();
-    },
-    onArrived: (dir) => {
-      _syncCapturePathPanel();
-      searchBar.showToast(
-        dir === "forward"
-          ? "Arrived at end! Press Y to follow in reverse."
-          : "Returned to start! Press X to follow forward."
-      );
-    },
-    onToast: (msg) => {
-      if (searchBar) searchBar.showToast(msg);
-    },
-  });
-
-  capturePathPanel = new CapturePathPanel({
-    onFollowForward: () => {
-      _startCaptureFollow("forward");
-    },
-    onFollowReverse: () => {
-      _startCaptureFollow("reverse");
-    },
-    onViewModeChange: (mode) => {
-      capturePathCtrl.setViewMode(mode);
-      if (capturePathCtrl.isLoaded && !capturePathCtrl.isActive) {
-        const fwd = capturePathCtrl.getForwardPolyline();
-        const rev = capturePathCtrl.getReversePolyline();
-        const wps = capturePathCtrl.getWaypoints(mode === "backward" ? "reverse" : "forward");
-        capturePathRenderer.setCaptureRoutes(fwd, rev, wps, mode);
-      } else {
-        capturePathRenderer.setVisibleDirection(mode);
-      }
-      _syncCapturePathPanel();
-    },
-    onToggleAutoWalk: () => {
-      capturePathCtrl.toggleAutoWalk();
-      _syncCapturePathPanel();
-    },
-    onClear: () => {
-      capturePathCtrl.clear();
-      capturePathRenderer.clearAll();
-      if (capturePathCtrl.isLoaded && capturePathCtrl.data) {
-        capturePathPanel.setLoaded(capturePathCtrl.data.total_length_m, capturePathCtrl.data.waypoints.length);
-      } else {
-        _syncCapturePathPanel();
-      }
-    },
-    onToggleKeepGaze: () => {
-      const on = capturePathCtrl.toggleKeepCaptureGaze();
-      searchBar.showToast(`Keep Capture Gaze: ${on ? "ON" : "OFF"}`);
-      _syncCapturePathPanel();
-    },
-  });
-
-  capturePathRenderer = new CapturePathRenderer(routeRenderer);
-  scene.add(capturePathRenderer.group);
-
   // Dev hook: expose window.__nav only when import.meta.env.DEV
   if (import.meta.env.DEV) {
     (window as any).__nav = {
@@ -652,9 +544,6 @@ function initGraphics() {
           "[__nav.loop] captureLoopRoute not available: floorplan.json has no metric waypoints mapped to occupancy grid cells."
         );
         return null;
-      },
-      capturePath: (dir: "forward" | "backward" = "forward") => {
-        _startCaptureFollow(dir === "backward" ? "reverse" : "forward");
       },
       getTrail: () => breadcrumbTrail?.getPoints() ?? [],
       toggleBreadcrumbs: () => {
@@ -671,10 +560,6 @@ function initGraphics() {
     }
     if (navController && navController.isAutoWalking()) {
       navController.cancelAutoWalk("user input");
-    }
-    if (capturePathCtrl && capturePathCtrl.isAutoWalking) {
-      capturePathCtrl.cancelAutoWalk("user input");
-      _syncCapturePathPanel();
     }
   };
 
@@ -845,23 +730,11 @@ function initGraphics() {
     } else if (e.code === "KeyU") {
       statsExploreVal.textContent = controls.exploreUnknown ? "ON (Key U)" : "OFF (Key U)";
     } else if (e.code === "KeyG") {
-      if (capturePathCtrl && capturePathCtrl.isActive) {
-        capturePathCtrl.toggleAutoWalk();
-        _syncCapturePathPanel();
-      } else {
-        navController.toggleAutoWalk();
-      }
+      navController.toggleAutoWalk();
     } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === "KeyK") {
       navController.planReturnRoute();
     } else if (e.code === "KeyC") {
       navController.clearRoute();
-      if (capturePathCtrl && capturePathCtrl.state.status !== "idle") {
-        capturePathCtrl.clear();
-        capturePathRenderer.clearAll();
-        if (capturePathCtrl.data) {
-          capturePathPanel.setLoaded(capturePathCtrl.data.total_length_m, capturePathCtrl.data.waypoints.length);
-        }
-      }
     } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === "KeyT") {
       const isVisible = !breadcrumbRenderer.getVisible();
       breadcrumbRenderer.setVisible(isVisible);
@@ -874,12 +747,6 @@ function initGraphics() {
       }
     } else if (e.code === "KeyO") {
       navController.toggleDebugOverlay();
-    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === "KeyX") {
-      // Phase 14d: Follow capture path forward
-      _startCaptureFollow("forward");
-    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === "KeyY") {
-      // Phase 14d: Follow capture path in reverse
-      _startCaptureFollow("reverse");
     } else if (e.code === "Escape") {
       if (searchBar.isOpen()) {
         searchBar.close(true);
@@ -939,28 +806,6 @@ function initGraphics() {
     controls.update(dt);
     jumpController.update(dt);
     navController.update(dt, now);
-
-    // Phase 14d: Capture path update (auto-walk + manual walk + chevron/beacon fade)
-    if (capturePathCtrl && capturePathCtrl.isActive) {
-      if (capturePathCtrl.isAutoWalking) {
-        const step = capturePathCtrl.stepAutoWalk(dt, currentOccupancy);
-        if (step && !step.blocked) {
-          const curYaw = controls.currentYawRad;
-          let diff = step.targetYaw - curYaw;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          const nextYaw = curYaw + diff * Math.min(1.0, 7.0 * dt);
-          controls.teleportTo(step.x, EYE_HEIGHT_M, step.z, nextYaw, 0);
-        }
-      } else {
-        capturePathCtrl.update(camera.position.x, camera.position.z, dt);
-      }
-      const st = capturePathCtrl.state;
-      const fwdProg = st.direction === "forward" ? st.progressM : Math.max(0, st.totalLengthM - st.progressM);
-      const revProg = st.direction === "reverse" ? st.progressM : Math.max(0, st.totalLengthM - st.progressM);
-      routeRenderer.update(fwdProg, now, revProg, camera.position);
-      _syncCapturePathPanel();
-    }
 
     breadcrumbTrail.record(camera.position.x, camera.position.z);
     breadcrumbRenderer.update(breadcrumbTrail);
@@ -1144,26 +989,6 @@ async function loadScene() {
   poiAuthoring.setPOIs(activePOIs);
   if (searchBar) {
     searchBar.setPOIs(activePOIs);
-  }
-
-  // Phase 14d: Load Capture Path (viewer/public/scene/capture_path.json) if available
-  const capturePathUrl = `${ASSET_BASE}/capture_path.json`;
-  try {
-    const cpRes = await fetch(capturePathUrl);
-    if (cpRes.ok) {
-      const cpData = await cpRes.json();
-      if (capturePathCtrl.loadData(cpData)) {
-        capturePathPanel.setLoaded(cpData.total_length_m, cpData.waypoints.length);
-        capturePathPanel.show();
-        console.log(
-          `[Viewer] Loaded capture_path.json (${cpData.samples.length} samples, ${cpData.waypoints.length} waypoints, ${cpData.total_length_m.toFixed(2)} m)`
-        );
-      }
-    } else {
-      console.log(`[Viewer] capture_path.json not present at ${capturePathUrl} (HTTP ${cpRes.status}).`);
-    }
-  } catch (cpErr) {
-    console.warn(`[Viewer] Could not load capture_path.json:`, cpErr);
   }
 
   // Identify splat file candidates

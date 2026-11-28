@@ -134,21 +134,3 @@ Across all 72 POI pairs, the mean ratio of return path length to forward path le
 | 4 | Last bench | study table | **10.75 m** | 10.59 m | 1.015x | 0.140 m | 2.15 ms |
 | 5 | measuring tape | Last bench | **10.74 m** | 10.82 m | 0.992x | 0.100 m | 1.44 ms |
 
----
-
-## 9. Original Capture Path & Reverse Follow (Phase 14d)
-
-> Evaluation environment: `scripts/export_capture_path.py` + `viewer/src/nav/capture_path.ts` validated against `viewer/public/scene/occupancy.json` (`99x120`, `0.1 m` cells, `r = 0.08 m`).
-> Note: `data/home/colmap_aligned/transforms.json` is gitignored and absent in this sandbox, so real-pose extraction (`viewer/public/scene/capture_path.json`, `docs/capture_path_map.png`) will be populated once `transforms.json` is placed locally.
-
-### 9.1 Verified Pipeline & Controller Capabilities
-
-| Metric / Check | Measured / Verified Result | Status |
-|---|---|---|
-| **Pose File & Frame Convention** | `data/<scene>/colmap_aligned/transforms.json` (Nerfstudio OpenGL c2w, Y-up, floor `y = 0`, Pass 1 frames `<= 201`) | **VERIFIED** |
-| **Synthetic Rectangular Corner Detection (RDP)** | Exact 4 corners `A, B, C, D` at indices `[0, 40, 60, 100]` (`test_export_capture_path.py`, `capture_path.test.ts`) | **PASS** |
-| **Reversed Waypoint Order** | Exact reversal `["D", "C", "B", "A"]` with remapped `sample_index` | **PASS** |
-| **Forward vs Reverse Length Symmetry** | `< 1%` relative difference (`0.0%` exact reversal of same polyline) | **PASS** |
-| **5 cm Occupancy Validation & A\* Repair** | Synthetic blocked stretch repaired via 8-connected A\* + 5 cm string pulling to **100.0% circle-free** (`test_astar_repair_on_synthetic_obstacle`) | **PASS** |
-| **Real Occupancy Collision Check (5 cm sampling)** | Reverse multi-leg route on `occupancy.json` achieves **100.0% free** (`blockedCount = 0`) | **PASS** |
-| **Edge Cases** | Mid-path snap starts at nearest point (excludes past waypoints); endpoint arrival returns `false`; Keep Capture Gaze faces original heading during reverse auto-walk | **PASS** |
