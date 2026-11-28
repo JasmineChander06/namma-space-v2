@@ -9,6 +9,7 @@ import { POI } from "../poi/poi_types";
 import { NavGridPoint } from "./navgrid";
 
 export type RouteStatus = "idle" | "selected" | "navigating" | "rerouting" | "arrived";
+export type RouteDirection = "forward" | "backward";
 
 export interface ExploredCell {
   col: number;
@@ -17,6 +18,9 @@ export interface ExploredCell {
 
 export interface RouteState {
   status: RouteStatus;
+  direction?: RouteDirection;
+  routeOrigin?: NavGridPoint | null;
+  routeDestination?: POI | null;
   targetPOI: POI | null;
   path: NavGridPoint[] | null;
   rawPath: NavGridPoint[] | null;
@@ -32,12 +36,94 @@ export interface RouteState {
   debugOverlayActive: boolean;
 }
 
+export const DEFAULT_BREADCRUMB_CAPACITY = 60;
+export const DEFAULT_BREADCRUMB_STEP_M = 0.5;
+
+/**
+ * Fixed-capacity ring buffer of recent 2D player positions sampled every ~0.5 m.
+ * Stores up to 60 entries (~30 m) and overwrites the oldest entry on wrap-around.
+ */
+export class BreadcrumbTrail {
+  readonly capacity: number;
+  readonly sampleStepM: number;
+  private readonly _buffer: Array<NavGridPoint | null>;
+  private _head = 0;
+  private _count = 0;
+  private _lastPoint: NavGridPoint | null = null;
+  private _totalRecorded = 0;
+
+  constructor(
+    capacity = DEFAULT_BREADCRUMB_CAPACITY,
+    sampleStepM = DEFAULT_BREADCRUMB_STEP_M
+  ) {
+    this.capacity = Math.max(1, capacity);
+    this.sampleStepM = Math.max(0.01, sampleStepM);
+    this._buffer = new Array<NavGridPoint | null>(this.capacity).fill(null);
+  }
+
+  get count(): number {
+    return this._count;
+  }
+
+  get totalRecorded(): number {
+    return this._totalRecorded;
+  }
+
+  /**
+   * Records (x, z) if trail is empty or player moved >= sampleStepM from last entry.
+   * Returns true if a new sample was added.
+   */
+  record(x: number, z: number): boolean {
+    if (this._lastPoint) {
+      const d = Math.hypot(x - this._lastPoint.x, z - this._lastPoint.z);
+      if (d < this.sampleStepM) {
+        return false;
+      }
+    }
+
+    const pt: NavGridPoint = { x, z };
+    this._buffer[this._head] = pt;
+    this._head = (this._head + 1) % this.capacity;
+    if (this._count < this.capacity) {
+      this._count++;
+    }
+    this._lastPoint = pt;
+    this._totalRecorded++;
+    return true;
+  }
+
+  /**
+   * Exposes buffered points in chronological order (oldest to newest).
+   */
+  getPoints(): NavGridPoint[] {
+    if (this._count === 0) return [];
+    const out: NavGridPoint[] = new Array(this._count);
+    const startIdx = (this._head - this._count + this.capacity) % this.capacity;
+    for (let i = 0; i < this._count; i++) {
+      const entry = this._buffer[(startIdx + i) % this.capacity]!;
+      out[i] = { x: entry.x, z: entry.z };
+    }
+    return out;
+  }
+
+  clear(): void {
+    this._buffer.fill(null);
+    this._head = 0;
+    this._count = 0;
+    this._lastPoint = null;
+    this._totalRecorded = 0;
+  }
+}
+
 /**
  * Creates a clean initial idle route state.
  */
 export function createInitialRouteState(): RouteState {
   return {
     status: "idle",
+    direction: "forward",
+    routeOrigin: null,
+    routeDestination: null,
     targetPOI: null,
     path: null,
     rawPath: null,
@@ -83,11 +169,17 @@ export function startNavigationRoute(
   computeMs: number,
   expandedNodes: number,
   rawPath?: NavGridPoint[] | null,
-  exploredCells?: ExploredCell[] | null
+  exploredCells?: ExploredCell[] | null,
+  direction: RouteDirection = "forward",
+  routeOrigin?: NavGridPoint | null,
+  routeDestination?: POI | null
 ): RouteState {
   return {
     ...state,
     status: "navigating",
+    direction,
+    routeOrigin: routeOrigin !== undefined ? routeOrigin : state.routeOrigin ?? null,
+    routeDestination: routeDestination !== undefined ? routeDestination : state.routeDestination ?? null,
     targetPOI,
     path,
     rawPath: rawPath ?? null,

@@ -99,3 +99,37 @@ Direct corridor navigation between adjacent POIs.
 1. **Internal Consistency vs Independent Walkability**: The 5 cm collision-free evaluation uses the exact same occupancy circle collision model (`collision.ts`, player radius $r = 0.08\text{ m}$) that the path planner uses. This demonstrates internal mathematical consistency within the digital twin model rather than independent physical walkability.
 2. **Path Ratios Below 1.0 vs Grid Dijkstra Optimum**: Certain smoothed paths achieve a ratio below 1.0 (mean 0.990) relative to the grid Dijkstra optimum because the line-of-sight smoother performs continuous string-pulling shortcuts that cut diagonal corners which the discrete 8-connected grid cannot traverse.
 3. **Physical Real-World Ground Truth**: The manual Real-World Check table (tape measurements) provides the true independent physical validation and must be recorded by hand.
+
+---
+
+## 8. Backward Route Evaluation (Phase 13)
+
+> Evaluation environment: 9 POIs, 72 ordered pairs (Forward $A \rightarrow B$, Return $B \rightarrow A$ fallback chain: origin $\rightarrow$ spawn).
+
+### 8.1 Executive Summary
+
+| Metric | Target / Requirement | Measured Value | Status |
+|---|---|---|---|
+| **Total Evaluated Pairs** | 72 pairs (9 POIs) | **72** | **PASS** |
+| **Return Route Success Rate** | 100% | **100.0%** (72/72) | **PASS** |
+| **Collision-Free Rate @ 5 cm Sampling** | 100% | **100.00%** (9073/9073 samples) | **PASS** |
+| **Mean Return / Forward Length Ratio** | $\approx 1.00$ ($< 1.05$) | **1.000** | **PASS** |
+| **Ratio Range (Min / Max)** | Within reasonable limits | **0.967 / 1.034** | **PASS** |
+| **Pairs within $\le 10\%$ Symmetry** | High geometric consistency | **100.0%** (72/72) | **PASS** |
+| **Minimum Wall Clearance** | $\ge 0.08$ m (player radius) | **0.100 m** | **PASS** |
+| **Mean Return Planning Latency** | $< 5$ ms | **0.73 ms** | **PASS** |
+| **Max Return Planning Latency** | $< 15$ ms | **2.51 ms** | **PASS** |
+
+### 8.2 Symmetry and Length Analysis
+
+Across all 72 POI pairs, the mean ratio of return path length to forward path length is **1.000**. 72 of 72 pairs (100.0%) exhibit length symmetry within 10%. Slight length differences ($< 10\%$) between forward and backward directions arise naturally from the greedy line-of-sight shortcutting order (string-pulling evaluates visibility from start to goal versus goal to start around convex obstacle corners).
+
+### 8.3 Top 5 Longest Return Routes
+
+| Rank | From POI | Return Target | Return Length (m) | Forward Length (m) | Ratio (Return/Forward) | Min Clearance | Compute Time |
+|---|---|---|---|---|---|---|---|
+| 1 | Last bench | door | **11.59 m** | 11.50 m | 1.007x | 0.140 m | 2.51 ms |
+| 2 | door | Last bench | **11.50 m** | 11.59 m | 0.993x | 0.100 m | 1.39 ms |
+| 3 | Last bench | measuring tape | **10.82 m** | 10.74 m | 1.008x | 0.140 m | 2.20 ms |
+| 4 | Last bench | study table | **10.75 m** | 10.59 m | 1.015x | 0.140 m | 2.15 ms |
+| 5 | measuring tape | Last bench | **10.74 m** | 10.82 m | 0.992x | 0.100 m | 1.44 ms |

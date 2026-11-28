@@ -18,6 +18,8 @@ import { isCircleBlocked } from "./collision";
 import { RouteRenderer } from "./ui/route_renderer";
 import { GuidanceHUD } from "./ui/guidance_hud";
 import { NavigationController } from "./ui/navigation_controller";
+import { BreadcrumbTrail } from "./nav/route_state";
+import { BreadcrumbRenderer } from "./ui/breadcrumb_renderer";
 
 // Asset base from Vite env (default empty = same origin)
 const ASSET_BASE = (import.meta.env.VITE_ASSET_BASE || "/scene").replace(/\/+$/, "");
@@ -168,6 +170,8 @@ let distanceGate: DistanceFieldGate;
 let routeRenderer: RouteRenderer;
 let guidanceHUD: GuidanceHUD;
 let navController: NavigationController;
+let breadcrumbTrail: BreadcrumbTrail;
+let breadcrumbRenderer: BreadcrumbRenderer;
 let navGrid: NavGrid | null = null;
 let spatialIndex: SpatialIndex | null = null;
 let activePOIs: POI[] = [];
@@ -521,6 +525,29 @@ function initGraphics() {
     },
   });
 
+  // Breadcrumb Trail and Visualizer (dim dotted line, hidden by default)
+  breadcrumbTrail = new BreadcrumbTrail(60, 0.5);
+  breadcrumbRenderer = new BreadcrumbRenderer(scene);
+
+  // Dev hook: expose window.__nav only when import.meta.env.DEV
+  if (import.meta.env.DEV) {
+    (window as any).__nav = {
+      planReturn: () => navController?.planReturnRoute(),
+      loop: (dir: "forward" | "backward" = "forward") => {
+        console.warn(
+          "[__nav.loop] captureLoopRoute not available: floorplan.json has no metric waypoints mapped to occupancy grid cells."
+        );
+        return null;
+      },
+      getTrail: () => breadcrumbTrail?.getPoints() ?? [],
+      toggleBreadcrumbs: () => {
+        const next = !breadcrumbRenderer.getVisible();
+        breadcrumbRenderer.setVisible(next);
+        return next;
+      },
+    };
+  }
+
   controls.onUserActivity = () => {
     if (jumpController.isActive()) {
       jumpController.cancelJump("user input");
@@ -725,6 +752,8 @@ function initGraphics() {
     controls.update(dt);
     jumpController.update(dt);
     navController.update(dt, now);
+    breadcrumbTrail.record(camera.position.x, camera.position.z);
+    breadcrumbRenderer.update(breadcrumbTrail);
     poiOverlay.update(camera);
     renderer.render(scene, camera);
 

@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { POI } from "../poi/poi_types";
 import { NavGrid, NavGridPoint } from "../nav/navgrid";
 import { findPath, PathSuccess } from "../nav/pathfinder";
+import { planReturnRoute, ReturnRouteResult } from "../nav/return_route";
 import { isCircleBlocked, OccupancyGrid } from "../collision";
 import { FirstPersonControls } from "../controls";
 import { Minimap } from "../minimap";
@@ -52,6 +53,10 @@ export interface NavigationControllerConfig {
 export class NavigationController {
   private readonly config: NavigationControllerConfig;
   private _state: RouteState = createInitialRouteState();
+  private _routeOrigin: NavGridPoint | null = null;
+  private _routeDestination: POI | null = null;
+  private _spawnPos: NavGridPoint = { x: 1.771, z: 3.523 };
+  private _doorPos: NavGridPoint = { x: 2.736, z: 5.999 };
 
   // Pre-allocated temporaries to guarantee ZERO per-frame heap allocations
   private readonly _projTemp: PathProjection = {
@@ -114,6 +119,11 @@ export class NavigationController {
     }
 
     const cam = this.config.camera;
+    const playerPt: NavGridPoint = { x: cam.position.x, z: cam.position.z };
+    const snappedOrigin = grid.snapToWalkable(playerPt.x, playerPt.z, 1.5) ?? playerPt;
+    this._routeOrigin = snappedOrigin;
+    this._routeDestination = targetPOI;
+
     const startPoint: NavGridPoint = { x: cam.position.x, z: cam.position.z };
     const goalPoint: NavGridPoint = { x: targetPOI.anchor.x, z: targetPOI.anchor.z };
 
@@ -147,7 +157,10 @@ export class NavigationController {
       success.computeMs,
       success.expandedNodes,
       success.rawPoints,
-      success.exploredCells
+      success.exploredCells,
+      "forward",
+      this._routeOrigin,
+      this._routeDestination
     );
 
     // Reset monotonic tracker & precompute turns
@@ -162,7 +175,7 @@ export class NavigationController {
     this._autoWalkDistAlongM = this._projTemp.distanceAlongPathM;
 
     // Update 3D route chevrons & vertical beacon
-    this.config.routeRenderer.setRoute(success.points, targetPOI.anchor);
+    this.config.routeRenderer.setRoute(success.points, targetPOI.anchor, "forward");
 
     // Update minimap route polyline & debug overlay
     this.config.minimap.setRoute(success.points, targetPOI.anchor);
@@ -184,7 +197,8 @@ export class NavigationController {
       this.config.controls.currentYawRad,
       this._instTemp,
       this._guidanceTracker,
-      this._precomputedTurns
+      this._precomputedTurns,
+      "forward"
     );
     this.config.guidanceHUD.update(this._state, this._instTemp);
 
@@ -192,6 +206,121 @@ export class NavigationController {
       `[Navigation] Route computed to "${targetPOI.name}": length=${success.lengthM.toFixed(
         2
       )}m, nodes=${success.expandedNodes}, time=${success.computeMs.toFixed(2)}ms`
+    );
+
+    return true;
+  }
+
+  /**
+   * Plans return route back to route origin, falling back to spawn and door.
+   * Renders the return route in amber (#FFB000) with chevrons pointing along the return direction.
+   */
+  planReturnRoute(currentPos?: NavGridPoint): boolean {
+    const grid = this.config.navGrid();
+    if (!grid) {
+      this.config.showToast("Navigation grid not ready");
+      return false;
+    }
+
+    const cam = this.config.camera;
+    const startPt: NavGridPoint = currentPos ?? { x: cam.position.x, z: cam.position.z };
+
+    const result = planReturnRoute(
+      grid,
+      startPt,
+      this._routeOrigin,
+      this._spawnPos,
+      this._doorPos,
+      {
+        playerRadius: 0.08,
+        snapStart: true,
+        snapGoal: true,
+        collectExplored: this._state.debugOverlayActive,
+      }
+    );
+
+    if ("error" in result) {
+      this.config.showToast(`Return route failed: ${result.error}`);
+      return false;
+    }
+
+    const s = result as ReturnRouteResult;
+    const targetName =
+      s.fallbackTarget === "origin"
+        ? (this._routeDestination?.name ? `Origin (${this._routeDestination.name})` : "Route Origin")
+        : (s.fallbackTarget === "spawn" ? "Spawn Point" : "Door Entrance");
+
+    const targetEnd = s.path[s.path.length - 1];
+    const returnPOI: POI = {
+      id: "return_target",
+      name: targetName,
+      category: "other",
+      aliases: [],
+      tags: ["return", "navigation"],
+      position: { x: targetEnd.x, z: targetEnd.z },
+      height: 1.45,
+      anchor: { x: targetEnd.x, z: targetEnd.z },
+      description: `Return navigation to ${targetName}`,
+    };
+
+    // Clear forward route
+    this.config.routeRenderer.clear("forward");
+
+    this._state = startNavigationRoute(
+      this._state,
+      returnPOI,
+      s.path,
+      s.lengthM,
+      s.computeMs,
+      s.expandedNodes,
+      s.rawPoints,
+      s.exploredCells,
+      "backward",
+      this._routeOrigin,
+      this._routeDestination
+    );
+
+    // Reset monotonic tracker & precompute turns
+    this._lastSegIdx = 0;
+    this._guidanceTracker.activeTurnIndex = 0;
+    this._guidanceTracker.initialHeadingResolved = false;
+    this._precomputedTurns = extractTurnEvents(s.path);
+
+    // Initial monotonic projection
+    projectPlayerOnPath(s.path, cam.position.x, cam.position.z, this._projTemp, this._lastSegIdx);
+    this._lastSegIdx = this._projTemp.segmentIndex;
+    this._autoWalkDistAlongM = this._projTemp.distanceAlongPathM;
+
+    // Update 3D route chevrons (amber) & vertical beacon
+    this.config.routeRenderer.setRoute(s.path, returnPOI.anchor, "backward");
+
+    // Update minimap route polyline
+    this.config.minimap.setRoute(s.path, returnPOI.anchor);
+    this.config.minimap.setDebugOverlay(
+      this._state.debugOverlayActive,
+      s.rawPoints,
+      s.exploredCells
+    );
+
+    // Update guidance HUD
+    generateInstruction(
+      s.path,
+      this._projTemp,
+      s.lengthM,
+      returnPOI.name,
+      this.config.controls.currentYawRad,
+      this._instTemp,
+      this._guidanceTracker,
+      this._precomputedTurns,
+      "backward"
+    );
+    this.config.guidanceHUD.update(this._state, this._instTemp);
+
+    this.config.showToast(`Navigating return to ${targetName}`);
+    console.log(
+      `[Navigation] Return route computed to "${targetName}": length=${s.lengthM.toFixed(
+        2
+      )}m, nodes=${s.expandedNodes}, time=${s.computeMs.toFixed(2)}ms (fallback: ${s.usedFallback})`
     );
 
     return true;
@@ -362,7 +491,8 @@ export class NavigationController {
       this.config.controls.currentYawRad,
       this._instTemp,
       this._guidanceTracker,
-      this._precomputedTurns
+      this._precomputedTurns,
+      this._state.direction ?? "forward"
     );
 
     // 5b. Periodic Diagnostic Log (behind explicit debug flag window.__NAV_DEBUG__, every 0.5s)

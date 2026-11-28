@@ -11,7 +11,7 @@ import * as path from "path";
 import { execSync } from "child_process";
 import { NavGrid, NavGridPoint } from "../viewer/src/nav/navgrid";
 import { findPath, PathSuccess, PathResult } from "../viewer/src/nav/pathfinder";
-import { dijkstraFrom } from "../viewer/src/nav/distance_field";
+import { dijkstraFrom } from "../viewer/src/nav/distanceField";
 import { loadPOIs } from "../viewer/src/poi/loader";
 import {
   projectPlayerOnPath,

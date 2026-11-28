@@ -8,6 +8,7 @@
  */
 
 import { NavGridPoint } from "./navgrid";
+import { RouteDirection } from "./route_state";
 
 export const WALK_SPEED_MPS = 1.4; // 1.4 m/s standard walking speed
 
@@ -381,7 +382,8 @@ export function generateInstruction(
   playerYawRad?: number,
   out?: NavigationInstruction,
   tracker?: GuidanceStateTracker,
-  precomputedTurns?: TurnEvent[]
+  precomputedTurns?: TurnEvent[],
+  direction: RouteDirection = "forward"
 ): NavigationInstruction {
   const res: NavigationInstruction = out ?? {
     type: "continue",
@@ -433,7 +435,7 @@ export function generateInstruction(
       if (tracker) tracker.initialHeadingResolved = false;
       res.type = "turn-around";
       res.distanceToEventM = 0;
-      res.text = "Turn around";
+      res.text = direction === "backward" ? "Turn around to face the route" : "Turn around";
       return res;
     }
 

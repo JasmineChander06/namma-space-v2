@@ -1,6 +1,6 @@
 # Project State -- Namma Space
 
-> Last updated: 2026-11-28 (Phase 12)
+> Last updated: 2026-11-28 (Phase 13)
 
 ## What Is Done
 
@@ -8,6 +8,68 @@
 - [x] Pushed to GitHub remote `origin`: `https://github.com/Ishant-1826/namma_ml.git`.
 - [x] `requirements.txt` created and dependencies installed in `.venv`.
 - [x] `docs/COMPETITION.md` written detailing Techfest Round 1 rules, deliverables, criteria, and dates.
+
+### Phase 13 (2026-11-28): Backward Path Logic
+
+#### Done
+- [x] **Route Memory (`route_state.ts`, `navigation_controller.ts`)**:
+  - When `startNavigation(poi)` is called, the player's current position is snapped to the nearest free cell via `grid.snapToWalkable(x, z, 1.5)` and stored as `_routeOrigin`. The destination POI is stored as `_routeDestination`.
+  - Added `direction` (`"forward" | "backward"`), `routeOrigin`, and `routeDestination` to `RouteState` and `startNavigationRoute`.
+- [x] **Return Route Planning API (`viewer/src/nav/return_route.ts`)**:
+  - `planReturnRoute(grid, currentPos, origin, spawnPos, doorPos, opts)`: executes fallback chain (`origin` -> `spawn` [1.771, 3.523] -> `door` [2.736, 5.999]). Uses exact same A*, clearance penalty, 8-connectivity, and 5 cm circle-verified string pulling as forward paths.
+  - `reverseRoute(route)`: pure array vertex reversal for backwards traversal.
+  - `checkSpawnFree(grid, spawnPos)`: verifies spawn is walkable in occupancy grid (col 76, row 82). Confirms raw `floorplan.json` door/path points land on non-walkable obstacle cells.
+  - `captureLoopRoute(grid, dir)`: gracefully reports that `floorplan.json` lacks metric waypoints mapped to occupancy free cells (skipped per user instructions).
+- [x] **Direction-Aware 3D Route Rendering (`viewer/src/ui/route_renderer.ts`)**:
+  - Added `direction` parameter to `setRoute()`.
+  - Forward route renders in cyan (`#00e5ff`) with bright green beacon (`#22c55e`).
+  - Backward / return route renders in amber (`#FFB000`) with amber beacon (`#ffb000` / `#fef08a`).
+  - Implemented dual instanced meshes (`_chevronMesh` and `_returnChevronMesh`), allowing both routes to be rendered simultaneously without conflict.
+  - Chevrons point along direction of travel (`yaw = Math.atan2(-dirX, -dirZ)`).
+  - Beacon sits at return target anchor with spinning and breathing pulse animations.
+  - Preserved `depthTest: false`, `renderOrder: 9998/9999`, and 12-16 m distance fade.
+- [x] **Guidance HUD & Relative Heading Guidance (`viewer/src/nav/instructions.ts`)**:
+  - Extended `generateInstruction` with `direction: RouteDirection = "forward"`.
+  - When heading differs by > 135 degrees on backward route: emits `"Turn around to face the route"` (forward emits `"Turn around"`).
+  - Maintains monotonic path projection and 0.3 m turn hysteresis.
+- [x] **Breadcrumb Trail & Visualizer (`viewer/src/nav/route_state.ts`, `viewer/src/ui/breadcrumb_renderer.ts`)**:
+  - `BreadcrumbTrail`: 60-capacity ring buffer, sampled every 0.5 m (~30 m history), exposed via `getPoints()`. Overwrites oldest entry on wrap-around.
+  - `BreadcrumbRenderer`: renders trail as dim slate dotted line (`THREE.LineDashedMaterial`, `depthTest: false`, `renderOrder: 9990`), hidden by default.
+  - Recorded per frame in `main.ts` render loop.
+- [x] **Dev Hook (`viewer/src/main.ts`)**:
+  - Exposes `window.__nav` in development (`import.meta.env.DEV`):
+    - `window.__nav.planReturn()`: plans and displays backward route to origin/spawn.
+    - `window.__nav.loop(dir)`: logs informative skip message about `floorplan.json`.
+    - `window.__nav.getTrail()`: retrieves current breadcrumb trail points.
+    - `window.__nav.toggleBreadcrumbs()`: toggles breadcrumb dotted line visibility.
+- [x] **Comprehensive Test Suite (`viewer/test/backward_path.test.ts`)**:
+  - 12 new test cases covering: Breadcrumb ring buffer wrap-around, heading flip instruction, spawn free-cell check, origin snapping, reversed route 100% collision-free at 5 cm sampling, return route from arbitrary free cells, fallback to spawn, forward vs return length symmetry within 10%, and capture loop stub handling.
+  - **152 / 152 Vitest tests pass** (140 existing + 12 new).
+- [x] **Navigation Evaluation (`scripts/eval_backward.ts`, `docs/NAV_EVAL.md`)**:
+  - Evaluated all 72 ordered POI pairs:
+    - Return route reachability: **100.0% (72/72)**.
+    - Collision-free rate @ 5 cm sampling: **100.00% (9073/9073 samples)**.
+    - Mean return/forward length ratio: **1.000** (Min: 0.967, Max: 1.034).
+    - Pairs with $\le 10\%$ symmetry: **100.0% (72/72)**.
+    - Minimum wall clearance: **0.100 m** across all return routes.
+    - Mean return planning compute time: **0.73 ms**.
+  - Section 8 appended to `docs/NAV_EVAL.md`.
+- [x] **Clean Build**: `tsc && vite build` built `dist/` cleanly in 3.48s with zero TypeScript errors.
+- [x] **No new key bindings or UI buttons added** in Phase 13 (per user requirements).
+
+**Reproduce / Verify:**
+```powershell
+cd viewer; npm test; npm run build
+npx vite-node ../scripts/eval_backward.ts
+```
+
+**Known Issues / TODOs after Phase 13:**
+- UI button / shortcut key for triggering Return Route to be added in Phase 14 (UI phase).
+- Floorplan sketch waypoints: `docs/floorplan.json` contains sketch coordinates that land on obstacle cells; real capture-loop navigation requires metric waypoints if capture-loop feature is desired in future.
+- COOP/COEP headers in `viewer/public/_headers` ready for production deployment to `namma-space-v2` via `scripts/deploy_v2.ps1`.
+- Blur diagnosis (`docs/BLUR_REPORT.md`) pending.
+
+---
 
 ### Phase 12 (2026-11-28): Post-Merge Housekeeping
 
