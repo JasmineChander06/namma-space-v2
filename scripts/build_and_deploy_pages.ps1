@@ -1,3 +1,10 @@
+# DEPRECATED: Use scripts/deploy_v2.ps1 instead.
+# This script is kept for reference only. It does NOT enforce the Round 1 safety guard.
+# Running it directly risks deploying to the wrong project.
+Write-Host "[ABORT] This script is deprecated. Use scripts/deploy_v2.ps1 to deploy to namma-space-v2."
+Write-Host "        scripts/deploy_v2.ps1 enforces Round 1 project protection (AGENTS.md Rule 11)."
+exit 1
+
 param(
     [switch]$Force,
     [string]$ProjectName,

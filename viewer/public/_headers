@@ -1,3 +1,7 @@
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+
 /scene/scene.json
   Cache-Control: public, max-age=60
 /scene/poi.json

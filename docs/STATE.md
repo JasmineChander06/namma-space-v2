@@ -1,6 +1,6 @@
 # Project State -- Namma Space
 
-> Last updated: 2026-11-28
+> Last updated: 2026-11-28 (Phase 12)
 
 ## What Is Done
 
@@ -8,6 +8,64 @@
 - [x] Pushed to GitHub remote `origin`: `https://github.com/Ishant-1826/namma_ml.git`.
 - [x] `requirements.txt` created and dependencies installed in `.venv`.
 - [x] `docs/COMPETITION.md` written detailing Techfest Round 1 rules, deliverables, criteria, and dates.
+
+### Phase 12 (2026-11-28): Post-Merge Housekeeping
+
+#### Done
+- [x] **`scripts/deploy_v2.ps1` created** — canonical deploy script: runs tests, builds, audits 25 MiB limit, deploys to `namma-space-v2` only. Refuses `namma-ml-viewer` and `namma-ml-viewer-r2` (hard-coded allowlist). ASCII-only output. Uses same `Invoke-Native` / `Get-YamlSectionValue` helpers via `common.ps1`.
+- [x] **`scripts/build_and_deploy_pages.ps1` guarded** — now exits immediately with a message pointing to `deploy_v2.ps1` (AGENTS.md Rule 11 satisfied).
+- [x] **COOP/COEP headers added** to `viewer/public/_headers`: `/*` block sets `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Cache-Control rules preserved.
+- [x] **`viewer/index.html` controls modal fixed and completed**:
+  - Badge updated: `Phase 8` -> `Phase 12`.
+  - Added: `/ or Ctrl+K` (open spatial search), `Click POI label` (reveal card), `G` (auto-walk), `C` (clear route), `O` (nav debug overlay).
+  - `Esc` description expanded ("Release cursor / close search / clear route").
+  - `F3` description expanded ("Toggle telemetry stats panel").
+- [x] **`O` key**: `navController.toggleDebugOverlay()` -> toggles the navigation A* debug overlay. Added to modal.
+- [x] **`L` key audit**: Code calls `poiOverlay.toggleLabels()`. Modal already said "Toggle POI labels" -- correct (no code change needed).
+- [x] **Nav wrapper files removed**: `viewer/src/nav/nav_grid.ts` and `viewer/src/nav/distance_field.ts` (both were single-line re-export wrappers). `main.ts` import of `dijkstraFrom` updated to `"./nav/distanceField"`.
+- [x] **140/140 Vitest tests pass** and `tsc && vite build` clean after all changes.
+- [x] **`docs/AUDIT_ROUND2.md` updated** to reflect post-merge state: POI card, search, A* routing, route renderer, guidance HUD, nav wrappers deleted, COOP/COEP added, gaps listed.
+
+#### Key Binding Source-of-Truth Table
+
+> **This table is the authoritative record of all viewer key bindings.**
+> Update it whenever a key is added, removed, or changed (AGENTS.md Rule 13).
+
+| Key | Handler Location | Action |
+|-----|-----------------|--------|
+| `W` / `S` / `A` / `D` / Arrow keys | `controls.ts` | Move forward/back/left/right |
+| Mouse drag (pointer-locked) | `controls.ts` | Yaw + pitch look |
+| `Shift` | `controls.ts` | Sprint (2x speed, 2.8 m/s) |
+| `R` | `controls.ts` | Reset to spawn position and yaw |
+| `U` | `controls.ts` -> callback in `main.ts` | Toggle explore-unreconstructed-areas mode |
+| `H` | `controls.ts` -> callback in `main.ts` | Toggle head-bob (0.015 m) |
+| `/` or `Ctrl+K` | `main.ts` keydown | Open spatial POI search |
+| `1` | `main.ts` keydown | Quality preset: Low (0.5x) |
+| `2` | `main.ts` keydown | Quality preset: Med (0.75x) [default] |
+| `3` | `main.ts` keydown | Quality preset: High (1.0x) |
+| `B` | `main.ts` keydown | Toggle minimap |
+| `L` | `main.ts` -> `poiOverlay.toggleLabels()` | Toggle POI labels |
+| `P` | `main.ts` -> `poiAuthoring.toggle()` | Toggle POI authoring mode |
+| `G` | `main.ts` -> `navController.toggleAutoWalk()` | Toggle auto-walk (follow route) |
+| `C` | `main.ts` -> `navController.clearRoute()` | Clear active route |
+| `O` | `main.ts` -> `navController.toggleDebugOverlay()` | Toggle navigation debug overlay |
+| `F3` | `main.ts` keydown | Toggle telemetry stats panel |
+| `Esc` | `main.ts` keydown | Release cursor / close search+card / clear route / clear category filter |
+| Click POI label | `main.ts` canvas click -> `poiOverlay.hitTest()` | Reveal POI info card (Jump / Navigate) |
+| Click elsewhere (unlocked) | `main.ts` canvas click | Acquire pointer lock |
+
+**Reproduce / Verify:**
+```powershell
+cd viewer; npm test; npm run build
+```
+
+**Known Issues / TODOs after Phase 12:**
+- COOP/COEP added to `_headers` but not yet deployed; `crossOriginIsolated` unverified in live browser.
+- `docs/reference/` untracked files need a clean-up commit (5 files + 1 deleted typo-PDF).
+- Blur diagnosis (`docs/BLUR_REPORT.md`) pending -- needs user to confirm which reference image to use.
+- `deploy_v2.ps1` not yet run (Cloudflare auth required).
+
+---
 
 ### Phase 11 (2026-11-28): Rules & POI/Navigation Discovery + Merge
 

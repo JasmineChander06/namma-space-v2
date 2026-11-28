@@ -13,7 +13,7 @@ import { POIAuthoring, LOCAL_STORAGE_POI_DRAFT_KEY } from "./ui/poi_authoring";
 import { SearchBar } from "./ui/search_bar";
 import { JumpController } from "./ui/jump_controller";
 import { DistanceFieldGate } from "./poi/jump_math";
-import { dijkstraFrom } from "./nav/distance_field";
+import { dijkstraFrom } from "./nav/distanceField";
 import { isCircleBlocked } from "./collision";
 import { RouteRenderer } from "./ui/route_renderer";
 import { GuidanceHUD } from "./ui/guidance_hud";
