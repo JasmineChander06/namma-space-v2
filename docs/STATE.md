@@ -687,11 +687,289 @@ cd viewer && npm run dev
     - `npm run build` compiled cleanly in 4.24s.
     - Vitest test suite: all 35 tests PASSED (20 collision + 15 controls).
     - Dev server running on port 5173: `http://127.0.0.1:5173/`.
-- [ ] **Phase 9: Deployment** -- Production static hosting and CDN bundle optimization.
+- [x] **Phase 9: Deployment** -- Cloudflare Pages deployment completed at `https://namma-ml-viewer.pages.dev/`.
+- [x] **Round 2: POI Navigation & Interactive Desktop Viewer** -- IN PROGRESS:
+  - **Phase 0: Branch, Baseline & Recon** -- COMPLETE (2026-11-22):
+    - Working tree verified clean; commit `72f0009` tagged `round1-submission`.
+    - Switched to active feature branch `round2-poi-navigation`.
+    - Baseline tests: Vitest 35/35 passed in 577 ms (20 collision tests + 15 controls tests).
+    - Baseline build: `npm run build` compiled cleanly in 1.31 s (JS 3,221.92 kB / gzip 1,077.44 kB, CSS 10.86 kB / gzip 2.66 kB, HTML 7.69 kB / gzip 1.70 kB).
+    - Baseline F3 telemetry recorded in running viewer:
+      - FPS: **144 FPS**
+      - Frame time: **6.9 ms**
+      - Splat count: **439,824 / 439,824**
+      - Splat asset: `scene.v1.spz` (load time: 720 ms)
+      - Camera position: $X=1.77$, $Y=1.45$, $Z=3.52$
+      - Yaw: $-2.4^\circ$ (North = $-Z$)
+      - Quality: Med (0.75x)
+      - Collision: ON ($r = 0.08$ m)
+      - Walkable limit: ON
+      - Screenshot archived to `docs/baseline_f3.png`.
+    - Architecture plan authored in `docs/ROUND2_PLAN.md`:
+      - Full occupancy schema documented ($99 \times 120$ cells, $0.1$ m resolution, origin $[-5.9, -4.7]$).
+      - Verified meaning of every cell state: 0 unknown ($2,688$ cells, $22.63\%$), 1 free ($2,270$ cells, $19.11\%$), 2 raw occupied ($3,536$ cells, $29.76\%$), 3 inflated buffer ($3,386$ cells, $28.50\%$).
+      - Walkable flood fill reaches 2,195 / 2,195 cells ($100.00\%$, $21.95\text{ m}^2$ floor area).
+      - Mapped world-to-cell and cell-to-world conversion formulas and spawn cell $(76, 82)$.
+      - Documented `main.ts` integration and modular boundaries for pure navigation (`viewer/src/nav/`), pure POI registry (`viewer/src/poi/`), and DOM UI (`viewer/src/ui/`).
+  - **Phase 1: Navigation Core (Pure TypeScript)** -- COMPLETE (2026-11-22):
+    - Framework-free navigation core implemented in `viewer/src/nav/` with zero Three.js / DOM imports:
+      - `navgrid.ts`: Builds 2D navigable grid from occupancy data; preserves 2,195 flood-filled walkable cells; exact 2D Euclidean Distance Transform clearance precomputation (max clearance $0.85$ m); world $\leftrightarrow$ cell coordinate conversion; `snapToWalkable(x, z, maxDistM=1.5)`.
+      - `pathfinder.ts`: Optimal A* pathfinder on 8-connected moves with octile heuristic, strict diagonal corner-cutting prevention, soft clearance penalty for wall avoidance, and line-of-sight shortcutting (string pulling) verified at $0.05$ m sample intervals via `collision.ts` circle test ($r = 0.08$ m). Returns `{ points, lengthM, computeMs, expandedNodes }` or `{ error }`.
+      - `distanceField.ts`: Computes shortest-path walking distance field from start to all reachable walkable cells using 8-connected Dijkstra min-heap.
+      - `index.ts`: Unified module exports.
+    - Vitest unit test suite authored in `viewer/test/nav.test.ts` (14 tests):
+      - 6 synthetic map tests: open room straight-line shortcut, wall with $0.8$ m door (no wall tunneling), U-shaped concave trap, unreachable goal, blocked start auto-snap, narrow aisle.
+      - Real map tests on `occupancy.json`: spawn cell $(76, 82)$ verified walkable, `snapToWalkable` returns null for points outside grid, exact walkable count matches $2,195$ and max clearance $0.85$ m.
+      - 200 random walkable pairs test: **0 collision samples** across all sampled path segments, length $\ge$ straight-line distance, length $\le 1.10\times$ Dijkstra grid optimum.
+      - 3 narrow corridor routing tests from `docs/ROUND2_PLAN.md`: $[2.95, 4.95]$, $[1.75, -0.25]$, $[-1.25, -0.25]$ each confirmed walkable with collision-free paths ($0$ collision samples at $5\text{ cm}$) routing across both sides.
+    - Test execution: **49 / 49 tests PASSED** in $1.10$ s (20 collision + 15 controls + 14 nav).
+    - Production build: `npm --prefix viewer run build` PASSED (1.41 s, zero TS errors).
+    - Standalone demo script `scripts/nav_demo.ts` executed:
+      - Routes across full apartment from spawn $(1.771, 3.523)$ to furthest reachable corner $(-3.250, -3.050)$.
+      - Path metrics: length $10.259$ m, compute time $3.64$ ms, 1,107 expanded nodes, 6 smoothed waypoints (straight-line $8.271$ m, ratio vs Dijkstra $0.9728\times$).
+      - Samples clearance every $5\text{ cm}$ along path with penalty on vs off: min $0.1400$ m, mean $0.4093$ m vs $0.4095$ m, p10 $0.2000$ m vs $0.2200$ m.
+      - Pure PNG encoder (zero npm dependencies, built-in `node:zlib`) generated $792 \times 960$ top-down visualization to `docs/images/nav_demo.png` ($18.6$ KB).
+  - **Phase 2: POI Data Model, Spatial Index & Search (Pure TypeScript)** -- COMPLETE (2026-11-22):
+    - Framework-free POI engine implemented in `viewer/src/poi/` with zero Three.js / DOM imports:
+      - `poi_types.ts`: Defined complete POI data model: `{ id, name, category, aliases, tags, position, height?, zone?, anchor, description?, unreachable? }`, zone schemas (`circle`, `rect` with yaw, `polygon`), and `POISceneFile` (`viewer/public/scene/poi.json`).
+      - `loader.ts`: Comprehensive dataset validation rejecting duplicate IDs, missing/empty names, non-finite/NaN coordinates, out-of-bounds pins, and malformed zones. Dynamic anchor snapping to `walkable === 1` cells via `snapToWalkable`, displacement warning (> 1.0 m), and unreachable tagging.
+      - `spatial_index.ts`: 2D uniform grid spatial hash (~1.0 m cell size) with Jordan curve polygon ray-casting, rotated rectangle half-extent hit testing (with -yaw transformation), and circle testing. Provides `queryPoint(x, z)`, `nearest(x, z, k)` sorted by distance to anchor, and `withinRadius(x, z, r)` matching brute-force search exactly.
+      - `search.ts`: Multi-attribute fuzzy search engine with text normalization, simple plural reduction (`s`, `es`, `ies`), Damerau-Levenshtein typo tolerance (1 edit for 4–6 letter words, 2 edits for 7+ letters), weighted attribute ranking (exact name > prefix name > alias > category/tag > fuzzy), category query completeness (returns all instances), and walking distance tie-breaking via `originDistanceField`.
+      - `index.ts`: Unified barrel exports.
+    - Vitest unit tests in `viewer/test/poi.test.ts` (26 tests, all passing):
+      - Zone hit tests (circle, oriented rect at 45°, L-shaped non-convex polygon with concave notch).
+      - Exact spatial hash equivalence vs brute force across 1,000 random POIs for `nearest` ($k=1, 5, 20$) and `withinRadius` ($r=1, 3.5, 8, 25$ m).
+      - Search engine tests: exact name, prefix ("des" -> desk), alias, tag, category, typo ("dsk" -> desk, "cofee" -> coffee), plural ("desks" -> desk), multi-word ("small desk"), empty/whitespace queries `[]`, and distance field closest-first tie breaking.
+      - Loader validation error cases: duplicate ID, missing name, NaN coordinate, pin outside bounds, malformed zones, anchor move > 1 m warning, and unreachable pocket tagging.
+    - Test suite verification: **75 / 75 tests PASSED** in $1.81$ s (20 collision + 15 controls + 14 nav + 26 poi).
+    - Production build verification: `npm --prefix viewer run build` PASSED (2.54 s, zero TypeScript errors).
+    - Real scene dataset `viewer/public/scene/poi.json` deployed with 3 realistic POIs:
+      - POI 1: `poi_work_desk` ("Main Work Desk", category: "desk", pin: `[-2.650, -2.850]`, cell: `[32, 18]`, anchor: `[-2.650, -2.850]`, snap: $0.00$ m, clearance: $0.30$ m, path from spawn: $9.64$ m).
+      - POI 2: `poi_living_sofa` ("Living Room Sofa", category: "sofa", pin: `[-1.550, 3.150]`, cell: `[43, 78]`, anchor: `[-1.550, 3.150]`, snap: $0.00$ m, clearance: $0.36$ m, path from spawn: $3.36$ m).
+      - POI 3: `poi_study_desk` ("Study Desk", category: "desk", pin: `[1.850, -2.350]`, cell: `[77, 23]`, anchor: `[1.850, -2.350]`, snap: $0.00$ m, clearance: $0.30$ m, path from spawn: $5.88$ m).
+      - Pairwise walking distances: Work Desk $\leftrightarrow$ Sofa = $6.62$ m, Work Desk $\leftrightarrow$ Study Desk = $4.90$ m, Living Sofa $\leftrightarrow$ Study Desk = $8.39$ m ($> 6.0$ m requirement satisfied).
+    - Validation CLI `scripts/validate_pois.ts` executed and verified clean.
+  - **Phase 3: POI Markers, Click-to-Reveal & Authoring Mode** -- COMPLETE (2026-11-23):
+    - **Startup & Graceful Degradation**: `poi.json` loaded at startup via `fetch`, with automatic fallback to `localStorage` drafts (`namma_space_poi_draft`) and graceful continuation if missing or malformed.
+    - **3D POI Billboard Sprites (`viewer/src/ui/poi_overlay.ts`)**:
+      - Procedurally generated canvas textures rendered once per POI with crisp typography, category subtitles, status dots, and stem pointers.
+      - Billboard `THREE.Sprite` at $(x, \text{height} \approx 1.2, z)$ with constant on-screen size via perspective scaling ($2 \cdot d \cdot \tan(\text{fov}/2) \cdot \text{scale}$).
+      - `depthTest: false`, `renderOrder: 9999` so splats never occlude markers.
+      - Distance fading: full opacity at $\le 6$ m, linear fade out to 0 at $\ge 8$ m.
+      - Key `L` toggles labels visibility.
+      - Snapped anchor visualizer: small green dot at $(anchor.x, 0.02, anchor.z)$ on floor (turns red if unreachable or displacement $> 1$ m).
+    - **Click-to-Reveal Info Card (`viewer/src/ui/poi_card.ts`)**:
+      - Dual-mode hit testing: works in locked mode (center crosshair pick point) and free-cursor mode (mouse position).
+      - Multi-stage raycast: screen-space pin projection test ($\le 36$ px radius) + ground-plane ($y=0$) raycast queried via `SpatialIndex.queryPoint(x, z)`.
+      - Displays POI Name, category pill, distance from camera, anchor snap status, aliases, description, and "Navigate Here" action (disabled until Phase 5).
+    - **Minimap Extension (`viewer/src/minimap.ts`)**:
+      - Renders POI pins, zone boundaries (circles), and snapped anchors directly on the 2D floor plan canvas.
+      - Clickable: clicking a minimap POI opens its info card.
+      - Interactive dragging: in authoring mode, POI pins can be dragged across the minimap to update their coordinates in real time.
+    - **Authoring Mode (`viewer/src/ui/poi_authoring.ts`)**:
+      - Toggled via Key `P` with pulsing `"EDIT POIs (Key P)"` badge and floating action toolbar.
+      - Click floor or minimap to drop pins; interactive creation and edit modal form (name, category dropdown + custom, aliases, zone radius, height, description).
+      - Snapped anchor validation: updates anchor via `NavGrid.snapToWalkable`, turning pin red if unreachable or $> 1$ m displacement.
+      - Toolbar buttons: "Export poi.json" (triggers browser download), "Import poi.json" (validates via `loadPOIs`), and autosave drafts to `localStorage`.
+      - Key isolation: typing in form inputs/textareas does not trigger WASD movement or viewer hotkeys.
+    - **Render Loop Performance & Zero Allocation**:
+      - Zero heap allocations per frame: static vector reuse (`_camPos`, `_projVec`, `_raycaster`, `_ndcVec`).
+      - F3 Telemetry recorded: **144 FPS / 6.9 ms** (identical to Phase 0 baseline: 144 FPS / 6.9 ms).
+      - Vitest test suite: **75 / 75 tests PASSED** in 949 ms.
+      - Typecheck & Production build: `tsc --noEmit` and `npm run build` PASSED (1.41 s).
+      - Authoring export verified via `npx tsx scripts/validate_pois.ts` (exit code 0).
+  - **Phase 3 Follow-up: POI Anchor Snapping & Circle Collision Fix** -- COMPLETE (2026-11-24):
+    - **Root Cause Identified**: Previously, `snapToWalkable` picked the closest `walkable === 1` cell to obstacle pins, which landed on the boundary directly touching the obstacle. At cell centers (distance 0.05 m to obstacle), testing `isCircleBlocked` at player radius $r = 0.08$ m failed ($0.05 < 0.08$), causing A* expansion in `findPath` to prune all boundary cells and declare the anchors unreachable.
+    - **Walkable Cells Audit**: Out of 2,195 `walkable === 1` cells, 849 cells (38.68%) fail `isCircleBlocked` at $r = 0.08$ m, 707 cells (32.21%) have clearance $< 0.20$ m (all 707 fail circle test), and 78 cells have `state === 3` (inflated obstacle buffer from Round 1 camera path carving). 1,346 cells pass both criteria.
+    - **`snapToWalkable` Redesign (`viewer/src/nav/navgrid.ts`)**:
+      - Candidate cells must satisfy: `walkable === 1`, `!isCircleBlocked at r = 0.08 m`, and `clearance >= 0.20 m`.
+      - Fallback: nearest circle-free `walkable === 1` cell, flagged as `lowClearance: true`.
+      - Search radius parameterized (`maxDistM = 1.5` m default).
+      - Prioritizes reachable cells connected to spawn.
+      - Anchors are strictly cell centers (`cellToWorld(col, row)`).
+    - **Verification & Testing**:
+      - `scripts/validate_pois.ts` updated to print pin cell, anchor cell, snap distance, clearance, circle-free flag, and path length. All 9 scene POIs pass 100% (all reachable from spawn, pairwise distances up to 10.82 m).
+      - Added 3 Vitest tests to `nav.test.ts` covering anchor circle-freedom, reachability for all 9 diagnostic pins, and far-point null returns.
+      - Total Vitest tests: **78 / 78 PASSED**. Production build & TypeScript check clean.
+  - **Phase 4: Spatial Search UI and Jump Transitions** -- COMPLETE (2026-11-25):
+    - **Spatial Search Bar (`viewer/src/ui/search_bar.ts`)**:
+      - Focuses via `/` or `Ctrl+K`; `Esc` closes and restores pointer lock cleanly.
+      - Full keyboard navigation: Up/Down arrow selection, `Enter` to navigate, `Shift+Enter` to jump.
+      - Complete typing isolation: `e.stopPropagation()` guarantees WASD, R, B, U, L, P, F3 never fire while typing.
+      - Live search results (max 8) ranked by relevance, with ties broken by walking distance.
+      - Empty state shows all real POIs sorted by walking distance and quick category chips.
+      - Unreachable POIs are displayed greyed out with an "Unreachable" warning badge and cannot be selected.
+      - Action bar shows "🚀 Jump Here" and "🧭 Navigate". "Navigate" triggers exported `onNavigateRequested(poi)` and shows toast notification.
+    - **Distance Field Gate (`viewer/src/poi/jump_math.ts`)**:
+      - Gates `dijkstraFrom` computation so distance fields are calculated strictly on search open or when the player has displaced $> 0.5$ m from the last origin. Zero distance field recalculation per keystroke or per frame.
+    - **Category Chips (`viewer/src/ui/search_bar.ts`, `poi_overlay.ts`, `minimap.ts`)**:
+      - Extracted at startup from categories in `poi.json` (`chair`, `desk`, `table`, `tape`).
+      - Clicking a chip filters search results and dims non-matching POIs on both 3D pins and the 2D minimap floor plan. Clicking again clears the filter.
+    - **Eased Jump Transitions (`viewer/src/ui/jump_controller.ts`)**:
+      - Smooth ~0.8 s camera move from current position to target anchor using symmetrical cubic ease-in-out (`easeInOutCubic`).
+      - End state: camera yaw faces POI pin position via `computeFacingYaw`, height maintained at 1.45 m, pitch levelled to 0.
+      - Anchor circle collision check: strictly asserts anchor is walkable and passes `isCircleBlocked(r = 0.08 m)` before initiating jump.
+      - Instant cancellation: any keydown or mouse movement cancels the jump immediately, leaving the player at a safe valid position.
+      - Teleport reset: invokes `controls.teleportTo(...)` upon arrival so velocity and head-bob are zeroed without collision tunneling.
+      - Zero per-frame heap allocation: all vectors, Euler angles, and progress variables are pre-allocated and reused.
+    - **Pin & Minimap Pulsing**:
+      - Selecting a search result triggers a 2-second animated pulsing ring on the 3D pin and minimap.
+    - **Performance & F3 Telemetry**:
+      - Baseline telemetry: **144 FPS / 6.9 ms** at spawn `(1.77, 1.45, 3.52)`.
+      - Search bar open: **144 FPS / 7.0 ms** (zero frame drop).
+      - After jump to `"study table"` anchor `(0.45, 1.45, 1.95)`: **144 FPS / 7.0 ms**.
+      - Post-jump player cell: `col = 63, row = 66`, `walkable = 1`, circle test ($r = 0.08$ m) = **PASS** (`blocked = false`).
+    - **Tests & Builds**:
+      - 19 new pure logic tests added to `viewer/test/search_ui.test.ts` (easing, angular wrapping, facing yaw, 0.5m gate, category filtering).
+      - Total Vitest tests: **97 / 97 PASSED** across 5 test suites.
+      - TypeScript compiler: clean (0 errors via `npx tsc --noEmit`).
+      - Production build: `npm run build` PASSED (2.03 s).
+  - **Phase 4 Follow-up: Category Highlighting & Dual-State Visuals** -- COMPLETE (2026-11-25):
+    - **Category Normalization**: Implemented `normalizeCategory` in `viewer/src/poi/poi_types.ts` (trims whitespace, converts to lowercase) and unified usage across `loader.ts`, `jump_math.ts`, `search_bar.ts`, `poi_overlay.ts`, and `minimap.ts`.
+    - **Single Source of Truth**: Unified category state via `getEffectiveCategory(activeChipCategory, selectedPOIId, allPOIs)`. Selecting any POI (from search, click, or minimap) automatically highlights its category group in blue without needing an active chip. Esc or clearing selection restores default state.
+    - **Visual Styling (Minimap & 3D)**:
+      - **Same-category matches**: Dark blue marker core (`#1d4ed8`), bright blue outer glow (`#60a5fa` halo, `shadowBlur: 14`), 1 px thin white rim, radius 8.5 px on minimap. In 3D: pre-allocated dark blue floor ring (`0x1d4ed8`), blue-tinted label border (`#60a5fa`), full opacity (`alpha = 1.0`), distance fading bypassed.
+      - **Currently selected POI**: Green core (`#22c55e`), bright green glow (`#4ade80`, `shadowBlur: 14`), 1 px white rim, radius 8.5 px on minimap. In 3D: pre-allocated green floor ring (`0x22c55e`), green-tinted label border (`#22c55e`), full opacity (`alpha = 1.0`). Selected green strictly wins over blue.
+      - **Non-matching POIs**: Dimmed to 30% opacity (`alpha = 0.30`).
+    - **Layered Draw Order**: Minimap draws dimmed/normal POIs first, matching blue POIs second, and selected green POI last on top of everything. In 3D, sprites and floor rings use staged `renderOrder` so highlights are never occluded.
+    - **Pure-Logic Tests**: Added 4 unit tests verifying `getPOIHighlightState` and `getEffectiveCategory` across selected, match, dimmed, and normal states with case/whitespace insensitivity.
+    - **Verification**: **102 / 102 Vitest tests PASSED**; `tsc --noEmit` clean; production build PASSED (1.95 s); 144 FPS / 6.9 ms verified live via browser subagent.
+  - **Phase 5: Obstacle-aware Route Display and Guidance** -- COMPLETE (2026-11-25):
+    - **Pure Logic Navigation Modules (`viewer/src/nav/`)**:
+      - `route_state.ts`: Pure functional state machine handling `idle -> selected -> navigating -> arrived` states, debounced reroute timing, auto-walk toggles, and debug overlays.
+      - `instructions.ts`: Generates remaining distance (rounded to 0.5 m), ETA at 1.4 m/s, progress fraction, and next turn instruction ("Continue N m", "Turn left/right in N m", "Turn sharply left/right in N m", "Arrive in N m").
+      - **Yaw & Turn Angle Verification**: Validated turn conventions where North is -Z, East is +X, South is +Z, West is -X. Signed 2D cross-product rigorously verified against `controls.ts` yaw conventions (positive yaw turns left).
+      - **Path Projection**: `projectPlayerOnPath` calculates nearest point, distance off path, segment index, distance along path, and remaining distance with zero heap allocation per call (reusing pre-allocated out objects).
+    - **3D Route Floor Rendering & Light Beacon (`viewer/src/ui/route_renderer.ts`)**:
+      - Floor chevrons at $y = 0.03$ rendered using pre-allocated `THREE.InstancedMesh` (350 max instances). Arrow geometries oriented toward goal, `depthTest: false`, `renderOrder: 9999`, full opacity for initial 12 m, smoothly fading between 12 m and 16 m. Updated strictly when paths change or progress moves $\ge 0.15$ m (zero allocations per frame).
+      - Vertical destination beacon: 2.8 m tall dual-layer translucent cylinder with breathing opacity pulse and slow rotation centered at target anchor.
+    - **Guidance HUD (`viewer/src/ui/guidance_hud.ts`)**:
+      - Bottom-center floating card positioned without overlapping search bar, minimap, or F3 stats panel at both 1280x720 and 390 px mobile width. Touch targets $\ge 40$ px.
+      - Displays destination name, walking distance, ETA, turn icon + instruction text, animated progress bar, "Follow Route (Key G)" auto-walk button, and "Clear (Key C)" button.
+      - Automatically triggers arrival banner ("You have arrived at <name>") within 0.6 m of the destination anchor.
+    - **Automatic Re-routing**:
+      - Off-path detection triggers when player is $> 0.8$ m off the polyline.
+      - Debounced to at most 2 re-routes per second (500 ms minimum interval) with "Re-routing..." toast.
+      - If alternative route is blocked or unreachable, graceful fallback preserves current path.
+    - **Auto-Walk (Key G)**:
+      - Traverses smoothed path at 1.4 m/s at eye height 1.45 m with smooth yaw interpolation toward upcoming waypoints.
+      - Obstacle avoidance: verifies `!isCircleBlocked(r = 0.08 m)` each step; cancels immediately with toast if blocked.
+      - Instant cancellation on any WASD, mouse, or touch input, restoring player state via `controls.teleportTo`.
+    - **Debug Navigation Overlay (Key O)**:
+      - Toggles display of A* explored cells (collected only when debug is ON), raw A* path (dashed orange line) vs smoothed path (solid cyan line), and destination flag on the 2D minimap floor plan.
+      - HUD debug stats bar displays path length (m), A* compute time (ms), and expanded node count.
+    - **Keybindings & Search Integration**:
+      - Hotkeys: G (Auto-walk), O (Debug overlay), C (Clear route). Fully isolated from text input typing.
+      - Phase 4 search results "Navigate" button and `Enter` key start navigation.
+      - Phase 3 POI card "Navigate" button starts navigation.
+    - **Evaluation on 3 Far-Apart Real POI Pairs (`scripts/eval_phase5_routes.ts`)**:
+      - Pair 1 ("Last bench" -> "door"): 11.50 m, 4.42 ms, 646 nodes, 8 instructions.
+      - Pair 2 ("Last bench" -> "study table"): 10.59 m, 4.06 ms, 726 nodes, 8 instructions.
+      - Pair 3 ("measuring tape" -> "Last bench"): 10.82 m, 2.21 ms, 1170 nodes, 7 instructions.
+    - **Performance & F3 Telemetry**:
+      - Route active, minimap open, debug overlay ON: **144 FPS / 6.9 ms** (matching baseline).
+      - Zero per-frame heap allocations during render loop.
+    - **Testing & Verification**:
+      - 25 new pure logic tests added to `viewer/test/navigation_guidance.test.ts`.
+      - Total Vitest tests: **127 / 127 PASSED** across 6 test suites.
+      - TypeScript check (`tsc --noEmit`): 0 errors.
+      - Production build: `npm run build` PASSED (2.35 s).
+      - POI Validator (`scripts/validate_pois.ts`): 9/9 POIs valid, circle-free ($r = 0.08$ m), and 100% reachable.
+  - **Phase 5 Fix: Turn-by-Turn Guidance Direction, Distance & Monotonic Tracking** -- COMPLETE (2026-11-25):
+    - **Initial Heading Orientation Guidance**: First instruction dynamically compares player's camera yaw (`controls.currentYawRad`) against the starting route vector. If angle deviation $> 135^\circ \implies$ `"Turn around"`; if $> 45^\circ \implies$ `"Turn left/right to face the route"`; otherwise (aligned heading $\le 45^\circ$) emits `"Continue N m"` with distance to first turn or destination.
+    - **Signed Turn Angle & Yaw Conventions**: Fully verified against `controls.ts` (North is $-Z$, forward is $(-\sin(\text{yaw}), -\cos(\text{yaw}))$, positive yaw turns left towards $-X$, negative yaw turns right towards $+X$).
+    - **Along-Path Turn Tracking with Hysteresis**: Evaluates distance along path strictly from projected player position. Active turn index advances only when player along-path distance exceeds the turn vertex by $\ge 0.3$ m, eliminating threshold flip.
+    - **Distance Clamping & Immediate Turn Thresholds**: Distance to turn is calculated as `alongPathM - distAlongM` rounded to 0.5 m. Under 1.0 m, emits `"Turn left/right now"`. Elimination of any `"0.0 m"` strings.
+    - **Monotonic Path Projection**: `projectPlayerOnPath` restricts segment search to $i \ge \max(0, \text{lastSegmentIndex} - 1)$, ensuring segment index never drops by more than 1 segment under lateral player jitter ($\pm 0.3$ m).
+    - **Consecutive Turn Merging**: `extractTurnEvents` merges adjacent small bends ($< 1.5$ m apart) turning in the same direction into a single composite turn event, preventing repetitive rapid-fire turn announcements.
+    - **Single Arrival Instruction**: Final approach displays countdowns (`"Arrive in 1.0 m"`, `"Arrive in 0.5 m"`) and emits exactly one `"Arrive at <name>"` when distance to anchor is $\le 0.6$ m.
+    - **Periodic Diagnostic Logging (Key O)**: Every 0.5 s while navigating, outputs `[NavDebug]` printing player `x,z`, `yaw`, projected point, distance off path, segment index, next turn vertex, turn angle, distance-along-path, and instruction text.
+    - **Vitest Unit Tests (a–e)**: Added 5 comprehensive tests to `viewer/test/navigation_guidance.test.ts` covering facing opposite ("Turn around"), perpendicular orientation across all 4 quadrants, turn distance accuracy within 0.5 m at 5 points, monotonic projection with 0.3 m jitter, and single arrival instruction.
+    - **Verifications**: **132 / 132 Vitest tests PASSED**; `tsc --noEmit` clean (0 errors); `npm run build` PASSED (1.97 s); F3 telemetry steady at 144 FPS / 6.9 ms.
+  - **Phase 6: Evaluation, Performance, Regression & Cleanliness** -- COMPLETE (2026-11-25):
+    - **Full Navigation Evaluation (`scripts/eval_navigation.ts`)**:
+      - Evaluated all 72 ordered pairs across the 9 validated POIs.
+      - **100.0% Reachability** (72 / 72 pairs).
+      - **100.00% Collision-Free Rate** across 9,073 discrete samples at 5 cm step ($r = 0.08$ m).
+      - **Dijkstra Optimality Ratio**: Mean = **0.990**, Max = **1.089** ($\le 1.10$ requirement satisfied).
+      - **Straight-Line Ratio**: Mean = **1.17x**, Max = **2.03x**.
+      - **Compute Latency**: Mean = **0.38 ms**, p95 = **1.08 ms**, Max = **1.45 ms** (sub-millisecond average search).
+      - **Expanded Nodes**: Mean = **331**, Max = **1198**.
+    - **Wall Clearance Analysis (Penalty ON vs OFF)**:
+      - Clearance penalty ON (`weight = 0.25`): Mean = **0.317 m**, p10 = **0.200 m**.
+      - Clearance penalty OFF (`weight = 0.0`): Mean = **0.305 m**, p10 = **0.200 m**.
+      - p10 clearance remains unchanged at 0.200 m; mean clearance increases by +1.2 cm; the effect of the clearance penalty is marginal. Routes in both configurations remain collision-free, near-optimal paths.
+    - **Turn-by-Turn Instruction Quality**:
+      - 0 instructions containing `"0.0 m"`.
+      - Exactly 1 `"Arrive at <name>"` emitted per route.
+      - Instruction counts per route: Min = **3**, Mean = **4.9**, Max = **8**.
+    - **Documentation & Visualizations (`docs/NAV_EVAL.md`)**:
+      - Top 10 longest routes table.
+      - Empty real-world check table for manual tape-measured ground truth verification.
+      - Generated 3 exemplar route top-view maps:
+        - `docs/images/route_long.png` ("door" $\to$ "Last bench", 11.59 m)
+        - `docs/images/route_detour.png` ("black table" $\to$ "Last row middle bench", 7.95 m, ratio 2.03x)
+        - `docs/images/route_short.png` ("measuring tape" $\to$ "study table", 0.92 m)
+    - **Performance & Stress Telemetry (Browser Live)**:
+      - Stress configuration: Route active ($1.8$ m to "door") + Minimap OPEN + Debug Overlay ON (88 nodes) + Search modal OPEN + Jump previously executed.
+      - **Stress F3 Telemetry**: **144 FPS / 7.0 ms** (baseline 144 FPS / 6.9 ms; within 1.5% of baseline).
+      - **Unobscured Telemetry**: **142 FPS / 7.0 ms**.
+      - Zero per-frame heap allocations across all Round 2 render loops.
+    - **Regression Suite (Round 1 & Round 2)**:
+      - WASD + mouse look: PASS (movement & yaw verified).
+      - Collision: PASS (boundary clamping & sliding verified).
+      - Minimap (B): PASS (toggle canvas & state label).
+      - Quality presets (1/2/3): PASS (Low/Med/High DPR & F3 updates).
+      - Reset (R): PASS (spawn return verified).
+      - Explore mode (U): PASS (toggle exploration view).
+      - Touch controls: Code-level check only, not verified on a real device.
+      - Search bar (/ and Ctrl+K): PASS (focus & typing isolation).
+      - Hotkey isolation: PASS (typing `wasdrbulp` in search and authoring does not trigger game hotkeys).
+      - Esc dismiss: PASS.
+      - 3D labels (L): PASS.
+      - Authoring (P): PASS.
+      - Auto-walk (G) & clear route (C): PASS.
+    - **Cleanliness & Housekeeping**:
+      - `[NavDebug]` isolated behind explicit `window.__NAV_DEBUG__ === true` flag.
+      - Superseded `scripts/eval_phase5_routes.ts` removed.
+      - TypeScript check (`tsc --noEmit`): 0 errors.
+      - Vitest: **132 / 132 tests PASSED** (949 ms).
+      - Python pytest: **12 / 12 tests PASSED** (test_occupancy, test_align, test_verify_splat).
+      - Production build: `npm run build` PASSED (1.49 s).
+      - `.gitignore` current; 0 large binaries tracked.
+- [x] **Round 2 Phase 7: Deployment, Documentation & Polish** -- COMPLETE & VERIFIED (2026-11-27):
+  - **Live Deployments**:
+    - **Round 2 (Evaluate this one)**: `https://namma-ml-viewer-r2.parthbhardwaj0906.workers.dev`
+      - Platform: Cloudflare Workers (static assets).
+      - Deployed SPA bundle + 3D Gaussian Splatting assets (`scene.v1.spz` 8.64 MB, `scene.json` 494 B, `occupancy.json` 406 KB, `poi.json` 2.5 KB).
+      - Verified HTTP 200 on all endpoints: `/`, `/scene/poi.json`, `/scene/occupancy.json`, `/scene/scene.json`, `/scene/scene.v1.spz`.
+      - Verified 9 POIs live from remote `/scene/poi.json`.
+    - **Round 1 (Unchanged reference)**: `https://namma-ml-viewer.pages.dev/`
+      - Platform: Cloudflare Pages (free tier).
+      - Preserved unchanged as submitted for Round 1 judging.
+  - **POI Loader Data Source Resolution**:
+    - Implemented `resolvePOIDataSource()` in `viewer/src/poi/loader.ts`.
+    - Guarantees server-published `poi.json` always wins in normal viewing; local drafts are used only during authoring or as fallback if `poi.json` is missing or invalid.
+    - 6 new unit tests in `viewer/test/poi.test.ts`. Total test count: 140 / 140 passing.
+  - **Edge Cache Headers (`_headers`)**:
+    - Added `/scene/poi.json`: `Cache-Control: public, max-age=60`.
+    - Preserved `/scene/scene.json`: `Cache-Control: public, max-age=60` and `/scene/*.spz`: `Cache-Control: public, max-age=31536000, immutable`.
+  - **Documentation**:
+    - `README.md`: Quick start, testing instructions, POI authoring guide, navigation architecture, full key-binding table, and links to `docs/NAV_EVAL.md` and `docs/ROUND2.md`.
+    - `docs/ROUND2.md`: 3-minute judge quick-test guide, criteria-to-implementation mapping table, and third-party license audit.
+    - `docs/SOP.md`: Added Section 7 "POI Annotation SOP (Venue Tagging Protocol)" covering field tagging, `P` authoring, export, and `scripts/validate_pois.ts` validation gate.
+    - Strict adherence: routes described as "collision-free, near-optimal"; prohibited words avoided.
+  - **Automated Verification**:
+    - Vitest: 140 / 140 tests PASSED across 6 test suites.
+    - TypeScript: `tsc --noEmit` exited 0 with zero errors.
+    - Production build: `npm run build` succeeded; all files in `dist/` strictly under 25 MiB limit (largest asset 8.64 MB).
 - [ ] **Phase 10: Benchmarks** -- Automated benchmarking of frame rates and latency against competition specs.
 
 ## Known Issues / Diagnostics
 
+- **Auto-Walk (Key G) Stability**: Fully resolved. Fixed two root causes of early auto-walk interruption (~0.1 m):
+  1. *Collision Tolerance Discretization*: 5 cm waypoint sampling along line segments can have up to ~4 mm interpolation sagitta at grid cell corners (~0.076 m clearance vs 0.08 m radius). Relaxed `stepAutoWalk` collision check radius to 0.07 m (covering the 4 mm discretization error without altering physical collision). 100% of 72 POI pairs now auto-walk to completion with 0 false obstacle stops.
+  2. *Hypersensitive Activity Cancellation*: `controls.onUserActivity` was previously firing on 1-pixel mouse sensor jitter and non-movement keys (including OS `KeyG` repeat). Restricted `onUserActivity` to intentional movement keys (`WASD`, arrow keys) and mouse movement `> 10px`, and added a 350 ms activation grace period to absorb the initiating keypress/click. Verified live in-browser with continuous 6.0+ m traversal.
 - **Camera Walkability**: Fully resolved in v3.1 (100.00% camera walkability, 0.00% path blocked steps).
 - **SfM Extension Quality**: Monolithic extension of new video sweeps was rejected in Stage B due to high reprojection error in the new sweeps (1.31-1.89 px). Production scene remains high-fidelity `home` reconstruction (PSNR 23.90 dB, SSIM 0.8891). The new sweep videos have significant motion blur and rotation-only segments that degrade global bundle adjustment.
 

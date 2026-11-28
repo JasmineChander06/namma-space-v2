@@ -244,6 +244,7 @@ export class FirstPersonControls {
   public onHeadBobChange?: (enabled: boolean) => void;
   public onWalkableLimitChange?: (enabled: boolean) => void;
   public onExploreUnknownChange?: (enabled: boolean) => void;
+  public onUserActivity?: () => void;
 
   // Bound event handlers for clean teardown
   private readonly _onMouseMove: (e: MouseEvent) => void;
@@ -296,6 +297,11 @@ export class FirstPersonControls {
       const movementX = e.movementX || 0;
       const movementY = e.movementY || 0;
 
+      // Only trigger user activity on intentional mouse movement (> 10px), ignoring micro-sensor jitter
+      if (Math.hypot(movementX, movementY) > 10) {
+        this.onUserActivity?.();
+      }
+
       // Moving mouse right (movementX > 0) turns view right (decreases yaw)
       this._euler.y -= movementX * this.lookSensitivity;
 
@@ -308,21 +314,30 @@ export class FirstPersonControls {
 
     // Keyboard inputs
     this._onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) {
+        return;
+      }
+
       switch (e.code) {
         case "KeyW":
         case "ArrowUp":
+          this.onUserActivity?.();
           this._keys.forward = true;
           break;
         case "KeyS":
         case "ArrowDown":
+          this.onUserActivity?.();
           this._keys.backward = true;
           break;
         case "KeyA":
         case "ArrowLeft":
+          this.onUserActivity?.();
           this._keys.left = true;
           break;
         case "KeyD":
         case "ArrowRight":
+          this.onUserActivity?.();
           this._keys.right = true;
           break;
         case "ShiftLeft":
@@ -330,6 +345,7 @@ export class FirstPersonControls {
           this._keys.sprint = true;
           break;
         case "KeyR":
+          this.onUserActivity?.();
           this.reset();
           break;
         case "KeyH":
@@ -342,6 +358,10 @@ export class FirstPersonControls {
     };
 
     this._onKeyUp = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) {
+        return;
+      }
       switch (e.code) {
         case "KeyW":
         case "ArrowUp":
@@ -443,6 +463,10 @@ export class FirstPersonControls {
         const deltaY = e.clientY - this._lastLookY;
         this._lastLookX = e.clientX;
         this._lastLookY = e.clientY;
+
+        if (Math.hypot(deltaX, deltaY) > 10) {
+          this.onUserActivity?.();
+        }
 
         this._euler.y -= deltaX * this.touchLookSensitivity;
         this._euler.x -= deltaY * this.touchLookSensitivity;
@@ -558,7 +582,18 @@ export class FirstPersonControls {
     if (this.isTouch) {
       this.startTouchSession();
     } else {
-      this.domElement.requestPointerLock();
+      try {
+        const p = this.domElement.requestPointerLock() as unknown as Promise<void> | undefined;
+        if (p && typeof p.catch === "function") {
+          p.catch((err) => {
+            console.warn("[Controls] Pointer lock failed (fallback to cursor mode):", err);
+            this.startTouchSession();
+          });
+        }
+      } catch (err) {
+        console.warn("[Controls] Pointer lock threw (fallback to cursor mode):", err);
+        this.startTouchSession();
+      }
     }
   }
 
@@ -614,6 +649,15 @@ export class FirstPersonControls {
   reset(): void {
     this.camera.position.copy(this._spawnPosition);
     this._euler.set(0, this._spawnYaw, 0, "YXZ");
+    this.camera.quaternion.setFromEuler(this._euler);
+    this._velocity.set(0, 0, 0);
+    this._bobTimer = 0;
+    this.resetKeys();
+  }
+
+  teleportTo(x: number, y: number, z: number, yawRad: number, pitchRad = 0): void {
+    this.camera.position.set(x, y, z);
+    this._euler.set(pitchRad, yawRad, 0, "YXZ");
     this.camera.quaternion.setFromEuler(this._euler);
     this._velocity.set(0, 0, 0);
     this._bobTimer = 0;

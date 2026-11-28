@@ -3,6 +3,21 @@ import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
 import { FirstPersonControls, EYE_HEIGHT_M } from "./controls";
 import { OccupancyGrid, SceneBounds, isPointInUnknownCell } from "./collision";
 import { Minimap } from "./minimap";
+import { NavGrid } from "./nav/navgrid";
+import { POI } from "./poi/poi_types";
+import { loadPOIs, resolvePOIDataSource } from "./poi/loader";
+import { SpatialIndex } from "./poi/spatial_index";
+import { POIOverlay } from "./ui/poi_overlay";
+import { POICard } from "./ui/poi_card";
+import { POIAuthoring, LOCAL_STORAGE_POI_DRAFT_KEY } from "./ui/poi_authoring";
+import { SearchBar } from "./ui/search_bar";
+import { JumpController } from "./ui/jump_controller";
+import { DistanceFieldGate } from "./poi/jump_math";
+import { dijkstraFrom } from "./nav/distance_field";
+import { isCircleBlocked } from "./collision";
+import { RouteRenderer } from "./ui/route_renderer";
+import { GuidanceHUD } from "./ui/guidance_hud";
+import { NavigationController } from "./ui/navigation_controller";
 
 // Asset base from Vite env (default empty = same origin)
 const ASSET_BASE = (import.meta.env.VITE_ASSET_BASE || "/scene").replace(/\/+$/, "");
@@ -144,6 +159,37 @@ let currentManifest: SceneManifest | null = null;
 let currentOccupancy: OccupancyGrid | null = null;
 let activeQualityTier: QualityTier = loadSavedQuality();
 
+let poiOverlay: POIOverlay;
+let poiCard: POICard;
+let poiAuthoring: POIAuthoring;
+let searchBar: SearchBar;
+let jumpController: JumpController;
+let distanceGate: DistanceFieldGate;
+let routeRenderer: RouteRenderer;
+let guidanceHUD: GuidanceHUD;
+let navController: NavigationController;
+let navGrid: NavGrid | null = null;
+let spatialIndex: SpatialIndex | null = null;
+let activePOIs: POI[] = [];
+
+/**
+ * Single exported navigation callback for Phase 5.
+ * Begins path guidance to target POI.
+ */
+export function onNavigateRequested(poi: POI, distanceM?: number): void {
+  const distText = distanceM !== undefined ? ` (Distance: ${distanceM.toFixed(1)} m)` : "";
+  console.log(`[Navigation] Requested navigation to "${poi.name}"${distText}`);
+  if (searchBar && searchBar.isOpen()) {
+    searchBar.close(true);
+  }
+  if (poiCard && poiCard.isOpen()) {
+    poiCard.hide();
+  }
+  if (navController) {
+    navController.startNavigation(poi);
+  }
+}
+
 let loadedFileName = "—";
 let loadDurationMs = 0;
 let loadedSplatsCount = 0;
@@ -259,6 +305,63 @@ function initGraphics() {
   // Minimap initialization
   minimap = new Minimap(minimapContainer);
 
+  // POI 3D Overlay, Card, and Authoring initialization
+  poiOverlay = new POIOverlay();
+  scene.add(poiOverlay.group);
+
+  poiCard = new POICard();
+  poiAuthoring = new POIAuthoring({
+    onPOIsChange: (updated) => {
+      activePOIs = updated;
+      spatialIndex = new SpatialIndex(activePOIs, 1.0);
+      poiOverlay.setPOIs(activePOIs);
+      minimap.setPOIs(activePOIs);
+      if (searchBar) {
+        searchBar.setPOIs(activePOIs);
+      }
+    },
+    onSelectPOI: (poi) => {
+      poiOverlay.setSelectedPOI(poi ? poi.id : null);
+      minimap.setSelectedPOI(poi ? poi.id : null);
+      if (poi) {
+        poiCard.show(poi, { x: camera.position.x, z: camera.position.z }, poiAuthoring.isActive());
+      } else {
+        poiCard.hide();
+      }
+    },
+  });
+
+  poiCard.onEdit = (poi) => {
+    poiAuthoring.editPOI(poi);
+  };
+  poiCard.onDelete = (poi) => {
+    poiAuthoring.deletePOI(poi.id);
+    poiCard.hide();
+  };
+  poiCard.onClose = () => {
+    poiOverlay.setSelectedPOI(null);
+    minimap.setSelectedPOI(null);
+  };
+
+  // Minimap interactions
+  minimap.onPOIClick = (poi) => {
+    controls.unlock();
+    poiOverlay.setSelectedPOI(poi.id);
+    minimap.setSelectedPOI(poi.id);
+    poiCard.show(poi, { x: camera.position.x, z: camera.position.z }, poiAuthoring.isActive());
+  };
+  minimap.onMapClick = (worldPos) => {
+    if (poiAuthoring.isActive()) {
+      controls.unlock();
+      poiAuthoring.dropNewPin(worldPos.x, worldPos.z);
+    }
+  };
+  minimap.onPOIDrag = (poi, newPos) => {
+    if (poiAuthoring.isActive()) {
+      poiAuthoring.movePOI(poi.id, newPos.x, newPos.z);
+    }
+  };
+
   // Apply active quality resolution scale and Spark LOD settings
   applyQualitySettings(activeQualityTier);
 
@@ -292,6 +395,141 @@ function initGraphics() {
     }
   };
 
+  // Phase 4: Spatial Search UI, Distance Field Gate, and Jump Transition Controller
+  distanceGate = new DistanceFieldGate(0.5);
+  jumpController = new JumpController();
+
+  const triggerJumpToPOI = (poi: POI) => {
+    if (!navGrid || !currentOccupancy) {
+      console.warn("[Jump] Cannot jump: NavGrid or Occupancy is not initialized.");
+      return;
+    }
+
+    const radius = controls.playerRadius;
+    const passesCircle = !isCircleBlocked(currentOccupancy, poi.anchor.x, poi.anchor.z, radius);
+    const cell = navGrid.worldToCell(poi.anchor.x, poi.anchor.z);
+    const isWalkable = navGrid.isCellWalkable(cell.col, cell.row);
+
+    console.log(
+      `[Jump] Target POI: "${poi.name}" at anchor (${poi.anchor.x.toFixed(3)}, ${poi.anchor.z.toFixed(3)}), ` +
+      `cell=[${cell.col}, ${cell.row}], walkable=${isWalkable}, circleFree=${passesCircle}`
+    );
+
+    if (!passesCircle || !isWalkable) {
+      const reason = !isWalkable ? "anchor cell not walkable" : `fails circle test at r=${radius}m`;
+      console.warn(`[Jump] Blocked: POI "${poi.name}" anchor ${reason}`);
+      searchBar.showToast(`Cannot jump: Anchor for "${poi.name}" ${reason}`);
+      return;
+    }
+
+    jumpController.startJump(controls, navGrid, poi, {
+      durationS: 0.8,
+      playerRadius: radius,
+      onComplete: (p) => {
+        const endCell = navGrid!.worldToCell(camera.position.x, camera.position.z);
+        const endWalkable = navGrid!.isCellWalkable(endCell.col, endCell.row);
+        const endCircleFree = !isCircleBlocked(currentOccupancy!, camera.position.x, camera.position.z, radius);
+        console.log(
+          `[Jump] Jump landed at "${p.name}": cell=[${endCell.col}, ${endCell.row}], ` +
+          `walkable=${endWalkable}, circleFree=${endCircleFree}`
+        );
+        searchBar.showToast(`Jumped to "${p.name}"`);
+      },
+      onCancel: (p) => {
+        console.log(`[Jump] Jump to "${p.name}" cancelled by user input.`);
+      },
+    });
+  };
+
+  searchBar = new SearchBar(distanceGate, {
+    onOpen: () => {
+      controls.unlock();
+      const playerPos = { x: camera.position.x, z: camera.position.z };
+      if (navGrid && distanceGate.shouldRecompute(playerPos, true)) {
+        const playerCell = navGrid.worldToCell(playerPos.x, playerPos.z);
+        if (navGrid.isValidCell(playerCell.col, playerCell.row)) {
+          const field = dijkstraFrom(navGrid, playerCell);
+          distanceGate.updateField(playerPos, field);
+        }
+      }
+    },
+    onClose: (resumePointerLock) => {
+      if (resumePointerLock && !controls.isTouch && startOverlay.classList.contains("hidden")) {
+        controls.requestLock();
+      }
+    },
+    onSelectPOI: (poi) => {
+      if (poi) {
+        poiOverlay.setSelectedPOI(poi.id);
+        minimap.setSelectedPOI(poi.id);
+        poiOverlay.pulsePOI(poi.id, 2000);
+        minimap.pulsePOI(poi.id, 2000);
+      } else {
+        poiOverlay.setSelectedPOI(null);
+        minimap.setSelectedPOI(null);
+      }
+    },
+    onJumpRequested: (poi) => {
+      triggerJumpToPOI(poi);
+    },
+    onNavigateRequested: (poi, distanceM) => {
+      onNavigateRequested(poi, distanceM);
+    },
+    onCategoryFilter: (category) => {
+      poiOverlay.setCategoryFilter(category);
+      minimap.setCategoryFilter(category);
+    },
+  });
+
+  poiCard.onJump = (poi) => {
+    poiCard.hide();
+    triggerJumpToPOI(poi);
+  };
+  poiCard.onNavigate = (poi) => {
+    poiCard.hide();
+    onNavigateRequested(poi);
+  };
+
+  // Phase 5: 3D Route Display, Guidance HUD, and Navigation Controller
+  routeRenderer = new RouteRenderer();
+  scene.add(routeRenderer.group);
+
+  guidanceHUD = new GuidanceHUD({
+    onFollowRoute: () => {
+      navController.toggleAutoWalk();
+    },
+    onClearRoute: () => {
+      navController.clearRoute();
+    },
+    onToggleDebug: () => {
+      navController.toggleDebugOverlay();
+    },
+  });
+
+  navController = new NavigationController({
+    navGrid: () => navGrid,
+    occupancy: () => currentOccupancy,
+    camera,
+    controls,
+    minimap,
+    routeRenderer,
+    guidanceHUD,
+    showToast: (msg) => {
+      if (searchBar) {
+        searchBar.showToast(msg);
+      }
+    },
+  });
+
+  controls.onUserActivity = () => {
+    if (jumpController.isActive()) {
+      jumpController.cancelJump("user input");
+    }
+    if (navController && navController.isAutoWalking()) {
+      navController.cancelAutoWalk("user input");
+    }
+  };
+
   // Touch device adaptations (detected via pointer: coarse / ontouchstart)
   if (controls.isTouch) {
     console.log("[Viewer] Touch device detected: configuring touch-friendly UI and virtual joystick");
@@ -315,8 +553,57 @@ function initGraphics() {
     }
   }
 
-  // Canvas click / tap
-  renderer.domElement.addEventListener("click", () => {
+  // Canvas click / tap with Click-to-Reveal and Authoring Pin Placement
+  renderer.domElement.addEventListener("click", (e: MouseEvent) => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const screenX = controls.isLocked ? w / 2 : e.clientX;
+    const screenY = controls.isLocked ? h / 2 : e.clientY;
+
+    if (poiAuthoring.isActive()) {
+      // Check existing pin/zone hit in authoring mode
+      const hit = poiOverlay.hitTest(screenX, screenY, w, h, camera, spatialIndex ?? undefined);
+      if (hit) {
+        poiOverlay.setSelectedPOI(hit.id);
+        minimap.setSelectedPOI(hit.id);
+        poiCard.show(hit, { x: camera.position.x, z: camera.position.z }, true);
+        return;
+      }
+
+      // Raycast floor to drop new pin
+      const floorHit = poiOverlay.raycastFloor(screenX, screenY, w, h, camera);
+      if (floorHit) {
+        controls.unlock();
+        poiAuthoring.dropNewPin(floorHit.x, floorHit.z);
+        return;
+      }
+      return;
+    }
+
+    // Normal mode: Click-to-Reveal
+    if (searchBar.isOpen()) {
+      searchBar.close(true);
+      return;
+    }
+
+    const hit = poiOverlay.hitTest(screenX, screenY, w, h, camera, spatialIndex ?? undefined);
+    if (hit) {
+      controls.unlock();
+      poiOverlay.setSelectedPOI(hit.id);
+      minimap.setSelectedPOI(hit.id);
+      poiCard.show(hit, { x: camera.position.x, z: camera.position.z }, false);
+      return;
+    }
+
+    // If card was open, close it
+    if (poiCard.isOpen()) {
+      poiCard.hide();
+      poiOverlay.setSelectedPOI(null);
+      minimap.setSelectedPOI(null);
+      return;
+    }
+
+    // Otherwise acquire pointer lock
     if (!controls.isLocked) {
       controls.requestLock();
     }
@@ -342,8 +629,25 @@ function initGraphics() {
     applyQualitySettings("high");
   });
 
-  // Keyboard shortcut listener for Quality (1, 2, 3), F3 Stats, Minimap (B), Head-bob (H), Walkable (L)
+  // Keyboard shortcut listener
   window.addEventListener("keydown", (e: KeyboardEvent) => {
+    // Form input isolation: never trigger movement or viewer hotkeys while typing in forms
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) {
+      return;
+    }
+
+    if (e.code === "Slash" || ((e.ctrlKey || e.metaKey) && e.code === "KeyK")) {
+      e.preventDefault();
+      if (poiCard.isOpen()) {
+        poiCard.hide();
+        poiOverlay.setSelectedPOI(null);
+        minimap.setSelectedPOI(null);
+      }
+      searchBar.open({ x: camera.position.x, z: camera.position.z });
+      return;
+    }
+
     if (e.code === "Digit1" || e.key === "1") {
       applyQualitySettings("low");
     } else if (e.code === "Digit2" || e.key === "2") {
@@ -354,13 +658,40 @@ function initGraphics() {
       const isVisible = minimap.toggle();
       statsMinimapVal.textContent = isVisible ? "ON (Key B)" : "OFF (Key B)";
     } else if (e.code === "KeyH") {
-      // FirstPersonControls internal listener toggles it; update DOM
       statsHeadbobVal.textContent = controls.headBobEnabled ? "ON (Key H)" : "OFF (Key H)";
     } else if (e.code === "KeyL") {
-      const limit = controls.toggleWalkableLimit();
-      statsWalkableVal.textContent = limit ? "ON" : "OFF";
+      const visible = poiOverlay.toggleLabels();
+      console.log(`[Viewer] POI Labels toggled: ${visible ? "ON" : "OFF"}`);
+    } else if (e.code === "KeyP") {
+      const active = poiAuthoring.toggle();
+      poiOverlay.setAuthoringMode(active);
+      minimap.setAuthoringMode(active);
+      if (active) {
+        controls.unlock();
+      }
     } else if (e.code === "KeyU") {
       statsExploreVal.textContent = controls.exploreUnknown ? "ON (Key U)" : "OFF (Key U)";
+    } else if (e.code === "KeyG") {
+      navController.toggleAutoWalk();
+    } else if (e.code === "KeyC") {
+      navController.clearRoute();
+    } else if (e.code === "KeyO") {
+      navController.toggleDebugOverlay();
+    } else if (e.code === "Escape") {
+      if (searchBar.isOpen()) {
+        searchBar.close(true);
+      }
+      if (poiCard.isOpen()) {
+        poiCard.hide();
+      }
+      searchBar.clearCategory();
+      poiOverlay.setSelectedPOI(null);
+      minimap.setSelectedPOI(null);
+      poiOverlay.setCategoryFilter(null);
+      minimap.setCategoryFilter(null);
+      if (navController.isActive()) {
+        navController.clearRoute();
+      }
     } else if (e.code === "F3" || e.key === "F3") {
       e.preventDefault();
       statsPanelVisible = !statsPanelVisible;
@@ -392,6 +723,9 @@ function initGraphics() {
     const now = performance.now();
 
     controls.update(dt);
+    jumpController.update(dt);
+    navController.update(dt, now);
+    poiOverlay.update(camera);
     renderer.render(scene, camera);
 
     // Update unreconstructed area HUD badge (Key U Explore Mode)
@@ -445,6 +779,10 @@ function updateStatsDOM(): void {
   statsHeadbobVal.textContent = controls.headBobEnabled ? "ON (Key H)" : "OFF (Key H)";
   statsMinimapVal.textContent = minimap.isVisible ? "ON (Key B)" : "OFF (Key B)";
   statsExploreVal.textContent = controls.exploreUnknown ? "ON (Key U)" : "OFF (Key U)";
+  const statsPoisVal = document.getElementById("stats-pois");
+  if (statsPoisVal && poiOverlay) {
+    statsPoisVal.textContent = `${activePOIs.length} (Labels: ${poiOverlay.labelsVisible ? "ON" : "OFF"})`;
+  }
 }
 
 // Fetch Manifest, Load Occupancy Grid, and Load Splat Assets
@@ -497,6 +835,76 @@ async function loadScene() {
   const spawnZ = manifest.spawn_position[2];
   const spawnYaw = manifest.spawn_yaw;
   controls.setSpawn(spawnX, manifest.floor_y, spawnZ, spawnYaw);
+
+  // Initialize NavGrid from occupancy and spawn point
+  if (currentOccupancy) {
+    navGrid = new NavGrid(currentOccupancy, [spawnX, spawnZ]);
+    poiAuthoring.setNavGrid(navGrid);
+    if (searchBar) {
+      searchBar.setGrid(navGrid);
+    }
+  }
+
+  // Load POI Dataset (graceful fallback if missing or invalid)
+  const poiJsonUrl = `${ASSET_BASE}/poi.json`;
+  try {
+    console.log(`[Viewer] Loading POIs from ${poiJsonUrl}`);
+    const poiRes = await fetch(poiJsonUrl);
+    let serverPoiData: unknown = null;
+    if (poiRes.ok) {
+      try {
+        serverPoiData = await poiRes.json();
+      } catch (jsonErr) {
+        console.warn(`[Viewer] Failed to parse poi.json from ${poiJsonUrl}:`, jsonErr);
+      }
+    } else {
+      console.warn(`[Viewer] poi.json not found at ${poiJsonUrl} (HTTP ${poiRes.status}). Proceeding without POIs.`);
+    }
+
+    // Read optional localStorage draft
+    let draftData: unknown = null;
+    try {
+      const draftStr = localStorage.getItem(LOCAL_STORAGE_POI_DRAFT_KEY);
+      if (draftStr) {
+        draftData = JSON.parse(draftStr);
+      }
+    } catch (err) {
+      console.warn("[Viewer] Could not read localStorage POI draft:", err);
+    }
+
+    // Resolution: published poi.json wins in normal viewing.
+    // Drafts are only used during authoring or when poi.json is missing or invalid.
+    const isAuthoring = poiAuthoring ? poiAuthoring.isActive() : false;
+    const { data: rawPoiData, source } = resolvePOIDataSource(serverPoiData, draftData, isAuthoring);
+
+    if (source === "server") {
+      console.log("[Viewer] Loaded official POI definitions from server poi.json");
+    } else if (source === "draft") {
+      console.log("[Viewer] Loaded POI draft from localStorage (fallback or authoring mode)");
+    }
+
+    if (rawPoiData && navGrid) {
+      const loadResult = loadPOIs(rawPoiData, navGrid);
+      if (loadResult.errors.length > 0) {
+        console.warn(`[Viewer] poi.json validation errors:`, loadResult.errors);
+      }
+      if (loadResult.warnings.length > 0) {
+        console.warn(`[Viewer] poi.json warnings:`, loadResult.warnings);
+      }
+      activePOIs = loadResult.pois;
+      console.log(`[Viewer] Successfully loaded ${activePOIs.length} POI(s).`);
+    }
+  } catch (poiErr) {
+    console.warn(`[Viewer] Failed to load/parse poi.json:`, poiErr);
+  }
+
+  spatialIndex = new SpatialIndex(activePOIs, 1.0);
+  poiOverlay.setPOIs(activePOIs);
+  minimap.setPOIs(activePOIs);
+  poiAuthoring.setPOIs(activePOIs);
+  if (searchBar) {
+    searchBar.setPOIs(activePOIs);
+  }
 
   // Identify splat file candidates
   const spzFileName = manifest.splat_files?.spz || "scene.spz";
