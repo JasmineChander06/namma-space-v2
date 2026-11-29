@@ -207,8 +207,8 @@ Vite copies `viewer/public/_headers` verbatim into `viewer/dist/_headers`.
 |------|--------|
 | **Backward-path feature** (original branch goal) | Not implemented; branch merged POI/nav from upstream instead |
 | **COOP/COEP live Pages verification** | Verified locally via `wrangler pages dev` (`crossOriginIsolated === true`); live Pages deploy not yet run |
-| **Blur diagnosis** | Not done — `docs/reference/viewer_blur.png` does not exist; reference images need user confirmation (see `docs/reference/image.png` etc.) |
+| **Blur diagnosis** | Not done — `docs/reference/viewer_blur.png` does not exist; reference images need user confirmation (see `docs/reference/viewer_blur.png` etc.) |
 | **README update** | `README.md` does not reflect Round 2 POI/nav/search features |
 | **controls.ts `L` key** | Modal now correct (toggles POI labels). Pre-Phase 12 modal said "walkable boundary" — fixed. |
 | **`deploy_v2.ps1` live test** | Script written but not run; Cloudflare auth required outside sandbox |
-| **`docs/reference/` untracked files** | 5 files untracked (PDF, 3 PNGs, `namma space.pdf`); `namma spcae.pdf` deletion unstaged — needs clean-up commit |
+| **`docs/reference/` untracked files** | 5 files untracked (PDF, 3 PNGs, `Namma_Space.pdf`); `namma spcae.pdf` deletion unstaged — needs clean-up commit |

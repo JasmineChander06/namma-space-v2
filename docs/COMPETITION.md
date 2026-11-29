@@ -1,6 +1,6 @@
 # Competition Brief -- Namma Space (Techfest IIT Bombay)
 
-> Extracted from `docs/reference/namma space.pdf`. Includes **Round 1**, **Round 2**, and **Round 3** scope, deliverables, criteria, and dates.
+> Extracted from `docs/reference/Namma_Space.pdf`. Includes **Round 1**, **Round 2**, and **Round 3** scope, deliverables, criteria, and dates.
 
 ## Overall Problem
 

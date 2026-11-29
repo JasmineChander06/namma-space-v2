@@ -354,7 +354,7 @@ cd viewer ; npm test ; npm run build
 
 ### Phase 10 (2026-11-28): Round 2 Rebaseline & Audit
 
-- [x] `docs/COMPETITION.md` updated from `docs/reference/namma space.pdf` with full **Round 2** scope/deliverables/criteria (deadline 30 Nov 2026) and **Round 3** schedule/deliverables/weights (16–17 Dec 2026 at IIT Bombay; AR navigation 10% bonus; Juspay incentive).
+- [x] `docs/COMPETITION.md` updated from `docs/reference/Namma_Space.pdf` with full **Round 2** scope/deliverables/criteria (deadline 30 Nov 2026) and **Round 3** schedule/deliverables/weights (16–17 Dec 2026 at IIT Bombay; AR navigation 10% bonus; Juspay incentive).
 - [x] `AGENTS.md` Rules 8 and 10 updated for Round 2 deadline (30 Nov 2026) and Round 3 dates (16–17 Dec 2026); all other rules preserved.
 - [x] `docs/AUDIT_ROUND2.md` written (read-only audit, no viewer code modified): file-by-file map of `viewer/`, `pipeline/`, `scripts/`, `configs/`; `VITE_ASSET_BASE` & `scene.json` loading chain; 2D `occupancy.json` collision proxy (no `.glb`); missing POI/pathfinding/path-rendering status on `round2-backward-path`; current `WebGLRenderer`/`SparkRenderer`/DPR settings; COOP/COEP gap in `viewer/public/_headers`.
 - [x] Top 5 suspected causes of blurry path ranked for user confirmation prior to Round 2 / Phase 11 diagnosis.
