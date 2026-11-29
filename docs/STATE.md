@@ -2,6 +2,8 @@
 
 > Last updated: 2026-11-29 (Phase 14g)
 
+Phase 21 paused; partial work stashed as phase21-partial; resume after Round 2 for Round 3.
+
 ## What Is Done
 
 - [x] Repository scaffolded (directory structure, AGENTS.md, configs, docs).
