@@ -338,6 +338,55 @@ html, body {
   box-shadow: 0 0 10px rgba(0, 229, 255, 0.2);
 }
 
+.brightness-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brightness-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.brightness-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brightness-value {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent-cyan);
+  font-weight: 600;
+}
+
+.brightness-reset-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--card-border);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.brightness-reset-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.brightness-slider {
+  width: 100%;
+  accent-color: var(--accent-cyan);
+  cursor: pointer;
+}
+
 .start-button {
   background: linear-gradient(135deg, #00b4d8, #0077b6);
   border: 1px solid rgba(0, 229, 255, 0.4);

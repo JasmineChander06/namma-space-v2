@@ -1,0 +1,1272 @@
+{
+  "motion": {
+    "stillHighState": {
+      "fps": 65,
+      "frameTimeMs": 15.29,
+      "qualityTier": "high",
+      "pixelRatio": 1,
+      "devicePixelRatio": 1,
+      "drawingBuffer": [
+        1262,
+        624
+      ],
+      "renderSize": [
+        1262,
+        624
+      ],
+      "activeSplats": 439824,
+      "numSplats": 439824,
+      "hasLodSplats": false,
+      "lodInstancesSize": 0,
+      "enableLod": true,
+      "lodSplatScale": 1,
+      "lodRenderScale": 1,
+      "lodInflate": false,
+      "maxStdDev": 2.8284271247461903,
+      "blurAmount": 0.3,
+      "preBlurAmount": 0,
+      "focalAdjustment": 1,
+      "minSortIntervalMs": 0,
+      "sortRadial": true,
+      "sorting": false,
+      "maxSh": 3,
+      "fileLoaded": "scene.v1.spz",
+      "loadDurationMs": 994,
+      "antialias": false,
+      "outputColorSpace": "srgb",
+      "toneMapping": 0,
+      "toneMappingExposure": 1,
+      "bgHex": "#0b0d12",
+      "recolor": [
+        1,
+        1,
+        1
+      ]
+    },
+    "stillHighImg": {
+      "meanRgb": 0,
+      "fgMeanRgb": 0,
+      "fgPct": 0,
+      "laplacianVar": 0
+    },
+    "walkHighState": {
+      "fps": 129,
+      "frameTimeMs": 7.75,
+      "qualityTier": "high",
+      "pixelRatio": 1,
+      "devicePixelRatio": 1,
+      "drawingBuffer": [
+        1262,
+        624
+      ],
+      "renderSize": [
+        1262,
+        624
+      ],
+      "activeSplats": 439824,
+      "numSplats": 439824,
+      "hasLodSplats": false,
+      "lodInstancesSize": 0,
+      "enableLod": true,
+      "lodSplatScale": 1,
+      "lodRenderScale": 1,
+      "lodInflate": false,
+      "maxStdDev": 2.8284271247461903,
+      "blurAmount": 0.3,
+      "preBlurAmount": 0,
+      "focalAdjustment": 1,
+      "minSortIntervalMs": 0,
+      "sortRadial": true,
+      "sorting": true,
+      "maxSh": 3,
+      "fileLoaded": "scene.v1.spz",
+      "loadDurationMs": 994,
+      "antialias": false,
+      "outputColorSpace": "srgb",
+      "toneMapping": 0,
+      "toneMappingExposure": 1,
+      "bgHex": "#0b0d12",
+      "recolor": [
+        1,
+        1,
+        1
+      ]
+    },
+    "walkHighImg": {
+      "meanRgb": 0,
+      "fgMeanRgb": 0,
+      "fgPct": 0,
+      "laplacianVar": 0
+    }
+  },
+  "assets": {
+    "spz": {
+      "state": {
+        "fps": 129,
+        "frameTimeMs": 7.75,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 994,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "splat": {
+      "state": {
+        "fps": 111,
+        "frameTimeMs": 8.98,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.splat",
+        "loadDurationMs": 286,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "ply": {
+      "state": {
+        "fps": 132,
+        "frameTimeMs": 7.58,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.ply",
+        "loadDurationMs": 1049,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    }
+  },
+  "settings": {
+    "med_baseline": {
+      "state": {
+        "fps": 128,
+        "frameTimeMs": 7.79,
+        "qualityTier": "med",
+        "pixelRatio": 0.75,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          946,
+          468
+        ],
+        "renderSize": [
+          947,
+          468
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 0.75,
+        "lodRenderScale": 1.5,
+        "lodInflate": false,
+        "maxStdDev": 2.45,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "high_dpr15": {
+      "state": {
+        "fps": 138,
+        "frameTimeMs": 7.25,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "high_emulated2x_cap15": {
+      "state": {
+        "fps": 130,
+        "frameTimeMs": 7.68,
+        "qualityTier": "high",
+        "pixelRatio": 1.5,
+        "devicePixelRatio": 2,
+        "drawingBuffer": [
+          1920,
+          1080
+        ],
+        "renderSize": [
+          1920,
+          1080
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "high_emulated2x_cap20": {
+      "state": {
+        "fps": 103,
+        "frameTimeMs": 9.73,
+        "qualityTier": "high",
+        "pixelRatio": 2,
+        "devicePixelRatio": 2,
+        "drawingBuffer": [
+          2560,
+          1440
+        ],
+        "renderSize": [
+          2560,
+          1440
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "lod_off": {
+      "state": {
+        "fps": 144,
+        "frameTimeMs": 6.95,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": false,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "blur_0.3": {
+      "state": {
+        "fps": 144,
+        "frameTimeMs": 6.95,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "blur_0.15": {
+      "state": {
+        "fps": 126,
+        "frameTimeMs": 7.94,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.15,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "blur_0.05": {
+      "state": {
+        "fps": 138,
+        "frameTimeMs": 7.23,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.05,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "blur_0": {
+      "state": {
+        "fps": 136,
+        "frameTimeMs": 7.34,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "preBlur_03": {
+      "state": {
+        "fps": 136,
+        "frameTimeMs": 7.34,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0.3,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "focalAdj_1.5": {
+      "state": {
+        "fps": 126,
+        "frameTimeMs": 7.91,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1.5,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "focalAdj_2": {
+      "state": {
+        "fps": 137,
+        "frameTimeMs": 7.29,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 2,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "lodInflate_true": {
+      "state": {
+        "fps": 136,
+        "frameTimeMs": 7.34,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": true,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "maxStdDev_2.00": {
+      "state": {
+        "fps": 136,
+        "frameTimeMs": 7.34,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "maxStdDev_2.45": {
+      "state": {
+        "fps": 128,
+        "frameTimeMs": 7.79,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.45,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "maxStdDev_2.83": {
+      "state": {
+        "fps": 141,
+        "frameTimeMs": 7.1,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.828427,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "maxStdDev_3.00": {
+      "state": {
+        "fps": 136,
+        "frameTimeMs": 7.36,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 3,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 860,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "antialias_true": {
+      "state": {
+        "fps": 99,
+        "frameTimeMs": 10.13,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 439824,
+        "numSplats": 439824,
+        "hasLodSplats": false,
+        "lodInstancesSize": 0,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 882,
+        "antialias": true,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    },
+    "splatmesh_lod_true": {
+      "state": {
+        "fps": 130,
+        "frameTimeMs": 7.67,
+        "qualityTier": "high",
+        "pixelRatio": 1,
+        "devicePixelRatio": 1,
+        "drawingBuffer": [
+          1262,
+          624
+        ],
+        "renderSize": [
+          1262,
+          624
+        ],
+        "activeSplats": 322534,
+        "numSplats": 322534,
+        "hasLodSplats": true,
+        "lodInstancesSize": 1,
+        "enableLod": true,
+        "lodSplatScale": 1,
+        "lodRenderScale": 1,
+        "lodInflate": false,
+        "maxStdDev": 2.8284271247461903,
+        "blurAmount": 0.3,
+        "preBlurAmount": 0,
+        "focalAdjustment": 1,
+        "minSortIntervalMs": 0,
+        "sortRadial": true,
+        "sorting": false,
+        "maxSh": 3,
+        "fileLoaded": "scene.v1.spz",
+        "loadDurationMs": 3398,
+        "antialias": false,
+        "outputColorSpace": "srgb",
+        "toneMapping": 0,
+        "toneMappingExposure": 1,
+        "bgHex": "#0b0d12",
+        "recolor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "img": {
+        "meanRgb": 0,
+        "fgMeanRgb": 0,
+        "fgPct": 0,
+        "laplacianVar": 0
+      }
+    }
+  },
+  "brightness": {
+    "sh0": {
+      "meanRgb": 0,
+      "fgMeanRgb": 0,
+      "fgPct": 0,
+      "laplacianVar": 0
+    },
+    "sh3_default": {
+      "meanRgb": 0,
+      "fgMeanRgb": 0,
+      "fgPct": 0,
+      "laplacianVar": 0
+    },
+    "exp_1.4": {
+      "meanRgb": 0,
+      "fgMeanRgb": 0,
+      "fgPct": 0,
+      "laplacianVar": 0
+    },
+    "exp_1.5": {
+      "meanRgb": 0,
+      "fgMeanRgb": 0,
+      "fgPct": 0,
+      "laplacianVar": 0
+    },
+    "exp_1.6": {
+      "meanRgb": 0,
+      "fgMeanRgb": 0,
+      "fgPct": 0,
+      "laplacianVar": 0
+    },
+    "gamma22_exp10": {
+      "meanRgb": 0,
+      "fgMeanRgb": 0,
+      "fgPct": 0,
+      "laplacianVar": 0
+    },
+    "gamma22_exp14": {
+      "meanRgb": 0,
+      "fgMeanRgb": 0,
+      "fgPct": 0,
+      "laplacianVar": 0
+    }
+  }
+}

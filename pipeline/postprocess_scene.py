@@ -277,21 +277,40 @@ def write_splat_binary(
 
 
 def convert_to_spz(input_ply: Path, output_spz: Path) -> Tuple[bool, Optional[str]]:
-    """Converts PLY to compressed .spz using @playcanvas/splat-transform CLI."""
+    """Converts PLY to compressed .spz using @playcanvas/splat-transform CLI, with @sparkjsdev/spark fallback."""
     output_spz.parent.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":
-        cmd_exec = ["cmd.exe", "/c", "npx.cmd", "--yes", "@playcanvas/splat-transform", "-w", str(input_ply), str(output_spz)]
+        cmd_exec = ["cmd.exe", "/c", "npx.cmd", "--no-install", "@playcanvas/splat-transform", "-w", str(input_ply), str(output_spz)]
     else:
-        cmd_exec = ["npx", "-y", "@playcanvas/splat-transform", "-w", str(input_ply), str(output_spz)]
+        cmd_exec = ["npx", "--no-install", "@playcanvas/splat-transform", "-w", str(input_ply), str(output_spz)]
 
     try:
-        res = subprocess.run(cmd_exec, shell=False, capture_output=True, text=True, timeout=120)
+        res = subprocess.run(cmd_exec, shell=False, capture_output=True, text=True, timeout=60)
         if res.returncode == 0 and output_spz.is_file() and output_spz.stat().st_size > 0:
             return True, None
-        err = res.stderr or res.stdout
-        return False, f"CLI exited with code {res.returncode}: {err.strip()}"
-    except Exception as e:
-        return False, str(e)
+    except Exception:
+        pass
+
+    # Fallback: use locally installed @sparkjsdev/spark transcodeSpz (offline, SH degree 3)
+    spark_mod = _REPO_ROOT / "viewer" / "node_modules" / "@sparkjsdev" / "spark" / "dist" / "spark.module.js"
+    if spark_mod.is_file():
+        js = (
+            "import fs from 'node:fs';"
+            f"import {{ transcodeSpz, SplatFileType }} from {json.dumps(spark_mod.as_uri())};"
+            f"const bytes = new Uint8Array(fs.readFileSync({json.dumps(str(input_ply.resolve()))}));"
+            "const out = await transcodeSpz({ inputs: [{ fileBytes: bytes, fileType: SplatFileType.PLY }], maxSh: 3, fractionalBits: 12, version: 3 });"
+            f"fs.writeFileSync({json.dumps(str(output_spz.resolve()))}, out.fileBytes);"
+        )
+        try:
+            res2 = subprocess.run(["node", "--input-type=module", "-e", js], shell=False, capture_output=True, text=True, timeout=120)
+            if res2.returncode == 0 and output_spz.is_file() and output_spz.stat().st_size > 0:
+                return True, None
+            err = res2.stderr or res2.stdout
+            return False, f"Spark transcodeSpz exited with code {res2.returncode}: {err.strip()}"
+        except Exception as e2:
+            return False, str(e2)
+
+    return False, "Neither @playcanvas/splat-transform nor local @sparkjsdev/spark is available."
 
 
 def evaluate_spz_quality(clean_ply_path: Path, spz_path: Path) -> Dict[str, Any]:
@@ -301,11 +320,11 @@ def evaluate_spz_quality(clean_ply_path: Path, spz_path: Path) -> Dict[str, Any]
     """
     decompressed_ply = spz_path.parent / "scene_decompressed.ply"
     if os.name == "nt":
-        cmd_exec = ["cmd.exe", "/c", "npx.cmd", "--yes", "@playcanvas/splat-transform", "-w", str(spz_path), str(decompressed_ply)]
+        cmd_exec = ["cmd.exe", "/c", "npx.cmd", "--no-install", "@playcanvas/splat-transform", "-w", str(spz_path), str(decompressed_ply)]
     else:
-        cmd_exec = ["npx", "-y", "@playcanvas/splat-transform", "-w", str(spz_path), str(decompressed_ply)]
+        cmd_exec = ["npx", "--no-install", "@playcanvas/splat-transform", "-w", str(spz_path), str(decompressed_ply)]
 
-    res = subprocess.run(cmd_exec, shell=False, capture_output=True, text=True, timeout=120)
+    res = subprocess.run(cmd_exec, shell=False, capture_output=True, text=True, timeout=60)
     if res.returncode != 0 or not decompressed_ply.is_file():
         raise RuntimeError(f"Decompressing SPZ to PLY failed: {res.stderr or res.stdout}")
 
@@ -515,6 +534,13 @@ def postprocess_scene(
     walkable_radius_m: float = 1.5,
     min_opacity: float = 0.05,
     max_scale_m: float = 0.50,
+    max_aspect_ratio: Optional[float] = None,
+    aspect_min_scale_m: float = 0.05,
+    haze_opacity: Optional[float] = None,
+    haze_min_scale_m: float = 0.04,
+    skip_crop_occupancy: bool = False,
+    skip_sor: bool = False,
+    output_spz_name: str = "scene.spz",
     occupancy_cell_size: float = 0.10,
     occupancy_min_points: int = 5,
     occupancy_inflation_m: float = 0.25,
@@ -559,86 +585,90 @@ def postprocess_scene(
     print(f"  Floor Level (y=0)   : {floor_y:+.2f} m (Crop min Y: {y_min_crop:+.2f} m)")
     print(f"  Ceiling Level       : {ceiling_y:+.2f} m (Crop max Y: {y_max_crop:+.2f} m)")
 
-    # 2. Load Camera Trajectory for Bounding Box Crop & Spawn Calculation
-    transforms_path = Path("data") / scene / "colmap_aligned" / "transforms.json"
-    if not transforms_path.is_file():
-        transforms_path = Path("data") / scene / "transforms.json"
+    # 2. Load Camera Trajectory for Bounding Box Crop & Spawn Calculation (optional if --skip-crop-occupancy)
+    cams = None
+    pass_split = 222
+    if not skip_crop_occupancy:
+        transforms_path = Path("data") / scene / "colmap_aligned" / "transforms.json"
+        if not transforms_path.is_file():
+            transforms_path = Path("data") / scene / "transforms.json"
 
-    if not transforms_path.is_file():
-        print(f"[FAIL] Aligned transforms.json not found at {transforms_path}", file=sys.stderr)
-        print("  Actionable advice: Run pipeline/align_scene.py --scene <scene> first.", file=sys.stderr)
-        return False
+        if not transforms_path.is_file():
+            print(f"[FAIL] Aligned transforms.json not found at {transforms_path}", file=sys.stderr)
+            print("  Actionable advice: Run pipeline/align_scene.py --scene <scene> first, or pass --skip-crop-occupancy.", file=sys.stderr)
+            return False
 
-    with open(transforms_path, "r", encoding="utf-8") as tf_f:
-        transforms_data = json.load(tf_f)
+        with open(transforms_path, "r", encoding="utf-8") as tf_f:
+            transforms_data = json.load(tf_f)
 
-    cams_list = []
-    p1_cams_cnt = 0
-    p2_cams_cnt = 0
-    pass_split_idx = 222
+        cams_list = []
+        p1_cams_cnt = 0
+        p2_cams_cnt = 0
+        pass_split_idx = 222
 
-    frames_rep_path = Path("data") / scene / "frames_report.json"
-    if frames_rep_path.is_file():
-        try:
-            with open(frames_rep_path, "r", encoding="utf-8") as fr_f:
-                vids = json.load(fr_f).get("videos", [])
-                if vids:
-                    pass_split_idx = vids[0].get("kept_after_duplicate", vids[0].get("raw_extracted", 222))
-        except Exception:
-            pass
+        frames_rep_path = Path("data") / scene / "frames_report.json"
+        if frames_rep_path.is_file():
+            try:
+                with open(frames_rep_path, "r", encoding="utf-8") as fr_f:
+                    vids = json.load(fr_f).get("videos", [])
+                    if vids:
+                        pass_split_idx = vids[0].get("kept_after_duplicate", vids[0].get("raw_extracted", 222))
+            except Exception:
+                pass
 
-    for frame in transforms_data.get("frames", []):
-        mat = np.array(frame["transform_matrix"], dtype=np.float64)
-        cams_list.append(mat[:3, 3])
-        fpath = frame["file_path"].lower()
-        fname = Path(fpath).name
-        fnum = int("".join(filter(str.isdigit, fname))) if any(c.isdigit() for c in fname) else 0
-        if "video2" in fpath or ("video1" not in fpath and fnum > pass_split_idx):
-            p2_cams_cnt += 1
+        for frame in transforms_data.get("frames", []):
+            mat = np.array(frame["transform_matrix"], dtype=np.float64)
+            cams_list.append(mat[:3, 3])
+            fpath = frame["file_path"].lower()
+            fname = Path(fpath).name
+            fnum = int("".join(filter(str.isdigit, fname))) if any(c.isdigit() for c in fname) else 0
+            if "video2" in fpath or ("video1" not in fpath and fnum > pass_split_idx):
+                p2_cams_cnt += 1
+            else:
+                p1_cams_cnt += 1
+
+        cams = np.array(cams_list, dtype=np.float64)
+        if len(cams) == 0:
+            print("[FAIL] No camera frames found in transforms.json.", file=sys.stderr)
+            return False
+
+        pass_split = p1_cams_cnt if p1_cams_cnt > 0 else pass_split_idx
+
+        cam_min = np.min(cams, axis=0)
+        cam_max = np.max(cams, axis=0)
+        cam_crop_x_min = float(cam_min[0] - crop_margin_m)
+        cam_crop_x_max = float(cam_max[0] + crop_margin_m)
+        cam_crop_z_min = float(cam_min[2] - crop_margin_m)
+        cam_crop_z_max = float(cam_max[2] + crop_margin_m)
+
+        points3d_path = Path("data") / scene / "colmap_aligned" / "points3D.txt"
+        if not points3d_path.is_file():
+            points3d_path = Path("data") / scene / "points3D.txt"
+
+        ref_extents = load_robust_reference_extents(points3d_path)
+        if ref_extents is not None:
+            ref_p005, ref_p995, n_robust = ref_extents
+            ref_crop_x_min = float(ref_p005[0] - 1.0)
+            ref_crop_x_max = float(ref_p995[0] + 1.0)
+            ref_crop_z_min = float(ref_p005[2] - 1.0)
+            ref_crop_z_max = float(ref_p995[2] + 1.0)
+
+            crop_x_min = max(cam_crop_x_min, ref_crop_x_min)
+            crop_x_max = min(cam_crop_x_max, ref_crop_x_max)
+            crop_z_min = max(cam_crop_z_min, ref_crop_z_min)
+            crop_z_max = min(cam_crop_z_max, ref_crop_z_max)
+            print(f"  Camera Footprint      : X=[{cam_min[0]:+.2f}, {cam_max[0]:+.2f}], Z=[{cam_min[2]:+.2f}, {cam_max[2]:+.2f}] m")
+            print(f"  Cam BBox Margin (+{crop_margin_m:.1f}m): X=[{cam_crop_x_min:+.2f}, {cam_crop_x_max:+.2f}], Z=[{cam_crop_z_min:+.2f}, {cam_crop_z_max:+.2f}] m")
+            print(f"  Robust Ref Extents (+1m): X=[{ref_crop_x_min:+.2f}, {ref_crop_x_max:+.2f}], Z=[{ref_crop_z_min:+.2f}, {ref_crop_z_max:+.2f}] m ({n_robust:,} points)")
+            print(f"  Intersected Crop Box  : X=[{crop_x_min:+.2f}, {crop_x_max:+.2f}], Z=[{crop_z_min:+.2f}, {crop_z_max:+.2f}] m")
         else:
-            p1_cams_cnt += 1
-
-    cams = np.array(cams_list, dtype=np.float64)
-    if len(cams) == 0:
-        print("[FAIL] No camera frames found in transforms.json.", file=sys.stderr)
-        return False
-
-    pass_split = p1_cams_cnt if p1_cams_cnt > 0 else pass_split_idx
-
-    # Requirement 1: Camera path bounding box + crop_margin_m
-    cam_min = np.min(cams, axis=0)
-    cam_max = np.max(cams, axis=0)
-    cam_crop_x_min = float(cam_min[0] - crop_margin_m)
-    cam_crop_x_max = float(cam_max[0] + crop_margin_m)
-    cam_crop_z_min = float(cam_min[2] - crop_margin_m)
-    cam_crop_z_max = float(cam_max[2] + crop_margin_m)
-
-    # Requirement 1b: Intersected with robust extents of reference points (p0.5-p99.5, track >= 4, error <= 1.0) + 1.0 m
-    points3d_path = Path("data") / scene / "colmap_aligned" / "points3D.txt"
-    if not points3d_path.is_file():
-        points3d_path = Path("data") / scene / "points3D.txt"
-
-    ref_extents = load_robust_reference_extents(points3d_path)
-    if ref_extents is not None:
-        ref_p005, ref_p995, n_robust = ref_extents
-        ref_crop_x_min = float(ref_p005[0] - 1.0)
-        ref_crop_x_max = float(ref_p995[0] + 1.0)
-        ref_crop_z_min = float(ref_p005[2] - 1.0)
-        ref_crop_z_max = float(ref_p995[2] + 1.0)
-
-        # Intersection
-        crop_x_min = max(cam_crop_x_min, ref_crop_x_min)
-        crop_x_max = min(cam_crop_x_max, ref_crop_x_max)
-        crop_z_min = max(cam_crop_z_min, ref_crop_z_min)
-        crop_z_max = min(cam_crop_z_max, ref_crop_z_max)
-        print(f"  Camera Footprint      : X=[{cam_min[0]:+.2f}, {cam_max[0]:+.2f}], Z=[{cam_min[2]:+.2f}, {cam_max[2]:+.2f}] m")
-        print(f"  Cam BBox Margin (+{crop_margin_m:.1f}m): X=[{cam_crop_x_min:+.2f}, {cam_crop_x_max:+.2f}], Z=[{cam_crop_z_min:+.2f}, {cam_crop_z_max:+.2f}] m")
-        print(f"  Robust Ref Extents (+1m): X=[{ref_crop_x_min:+.2f}, {ref_crop_x_max:+.2f}], Z=[{ref_crop_z_min:+.2f}, {ref_crop_z_max:+.2f}] m ({n_robust:,} points)")
-        print(f"  Intersected Crop Box  : X=[{crop_x_min:+.2f}, {crop_x_max:+.2f}], Z=[{crop_z_min:+.2f}, {crop_z_max:+.2f}] m")
+            crop_x_min, crop_x_max = cam_crop_x_min, cam_crop_x_max
+            crop_z_min, crop_z_max = cam_crop_z_min, cam_crop_z_max
+            print(f"  Camera BBox Margin (+{crop_margin_m:.1f}m): X=[{crop_x_min:+.2f}, {crop_x_max:+.2f}], Z=[{crop_z_min:+.2f}, {crop_z_max:+.2f}] m")
     else:
-        crop_x_min, crop_x_max = cam_crop_x_min, cam_crop_x_max
-        crop_z_min, crop_z_max = cam_crop_z_min, cam_crop_z_max
-        print(f"  Camera BBox Margin (+{crop_margin_m:.1f}m): X=[{crop_x_min:+.2f}, {crop_x_max:+.2f}], Z=[{crop_z_min:+.2f}, {crop_z_max:+.2f}] m")
+        crop_x_min, crop_x_max = -1e9, 1e9
+        crop_z_min, crop_z_max = -1e9, 1e9
+        print("  [--skip-crop-occupancy] Skipping trajectory crop & occupancy build.")
 
     # 3. Load Raw PLY Model
     print("\n[Step 1/6] Loading raw trained Gaussian Splat...")
@@ -706,10 +736,36 @@ def postprocess_scene(
     pct_sc = (pruned_sc / count_after_op) * 100 if count_after_op else 0
     print(f"  {f'4. Max Scale (<= {max_scale_m:.2f}m)':<38} | {count_after_op:<10,} | {count_after_sc:<10,} | {pruned_sc:<10,} | {pct_sc:5.1f}%")
 
+    # Stage 4b: Elongation & Haze Filters (optional)
+    if all(s in arr.dtype.names for s in scale_names):
+        real_scales = np.exp(log_scales)
+        mid_scales = np.median(real_scales, axis=1)
+        aspect_ratios = max_scales / np.maximum(mid_scales, 1e-8)
+    else:
+        aspect_ratios = np.ones(n_raw)
+
+    if max_aspect_ratio is not None:
+        mask_aspect = ~((aspect_ratios > max_aspect_ratio) & (max_scales >= aspect_min_scale_m))
+        before_asp = count_after_sc
+        mask_stage4 = mask_stage4 & mask_aspect
+        count_after_sc = int(mask_stage4.sum())
+        pruned_asp = before_asp - count_after_sc
+        pct_asp = (pruned_asp / before_asp) * 100 if before_asp else 0
+        print(f"  {f'4b. Aspect <= {max_aspect_ratio:.1f} (s>={aspect_min_scale_m:.2f}m)':<38} | {before_asp:<10,} | {count_after_sc:<10,} | {pruned_asp:<10,} | {pct_asp:5.1f}%")
+
+    if haze_opacity is not None:
+        mask_haze = ~((sig_op < haze_opacity) & (max_scales >= haze_min_scale_m))
+        before_hz = count_after_sc
+        mask_stage4 = mask_stage4 & mask_haze
+        count_after_sc = int(mask_stage4.sum())
+        pruned_hz = before_hz - count_after_sc
+        pct_hz = (pruned_hz / before_hz) * 100 if before_hz else 0
+        print(f"  {f'4c. Haze Op >= {haze_opacity:.2f} (s>={haze_min_scale_m:.2f}m)':<38} | {before_hz:<10,} | {count_after_sc:<10,} | {pruned_hz:<10,} | {pct_hz:5.1f}%")
+
     # Stage 5: Open3D Statistical Outlier Removal on Splat Centres (nb_neighbors 20, std_ratio 2.5)
     stage4_indices = np.where(mask_stage4)[0]
     stage4_xyz = xyz[mask_stage4]
-    if o3d is not None and len(stage4_xyz) > 20:
+    if not skip_sor and o3d is not None and len(stage4_xyz) > 20:
         pcd = o3d.geometry.PointCloud()
         pcd.points = o3d.utility.Vector3dVector(stage4_xyz)
         _, inlier_indices = pcd.remove_statistical_outlier(nb_neighbors=20, std_ratio=2.5)
@@ -813,12 +869,12 @@ def postprocess_scene(
     print(f"      Size Reduction  : {raw_mb:.1f} MB -> {splat_mb:.1f} MB ({total_compression_ratio:.1f}x compression)")
 
     # 7. Convert to Compressed .spz and verify quality (Requirement 4)
-    spz_path = output_dir / "scene.spz"
+    spz_path = output_dir / output_spz_name
     spz_success = False
     spz_mb = 0.0
     compression_metrics = {}
     if run_compression:
-        print("\n[Step 4/6] Compressing Gaussian splat with @playcanvas/splat-transform...")
+        print(f"\n[Step 4/6] Compressing Gaussian splat to {output_spz_name}...")
         spz_ok, spz_err = convert_to_spz(clean_ply_path, spz_path)
         if spz_ok and spz_path.is_file():
             spz_success = True
@@ -846,6 +902,13 @@ def postprocess_scene(
         else:
             print(f"  [!] .spz conversion notice: {spz_err}")
             print("      Keeping standard 32-byte scene.splat.")
+
+    if skip_crop_occupancy:
+        print("\n[Step 5-6/6] Skipped trajectory-based scene.json / occupancy / frame verification (--skip-crop-occupancy).")
+        print(f"  Clean PLY : {clean_ply_path} ({clean_mb:.2f} MB, {n_clean:,} splats)")
+        if spz_success:
+            print(f"  Clean SPZ : {spz_path} ({spz_mb:.2f} MB, {n_clean:,} splats)")
+        return True
 
     # 8. Compute Spawn Position & Direction of Travel
     c0 = cams[0]
@@ -1003,6 +1066,13 @@ def main() -> None:
     ap.add_argument("--walkable-radius", type=float, default=None, help="Radius around camera path for walkable area (default: 1.5)")
     ap.add_argument("--min-opacity", type=float, default=None, help="Minimum opacity threshold (default: 0.05)")
     ap.add_argument("--max-scale", type=float, default=None, help="Maximum splat semi-axis scale (default: 0.50)")
+    ap.add_argument("--max-aspect-ratio", type=float, default=None, help="Maximum elongation ratio max_scale/mid_scale (default: None = disabled)")
+    ap.add_argument("--aspect-min-scale", type=float, default=0.05, help="Only apply --max-aspect-ratio to splats with max_scale >= this (m, default: 0.05)")
+    ap.add_argument("--haze-opacity", type=float, default=None, help="Prune near-transparent haze splats below this opacity when max_scale >= --haze-min-scale (default: None)")
+    ap.add_argument("--haze-min-scale", type=float, default=0.04, help="Minimum max_scale (m) for --haze-opacity pruning (default: 0.04)")
+    ap.add_argument("--skip-crop-occupancy", action="store_true", help="Skip trajectory crop and occupancy rebuild (for cleanup-only pass)")
+    ap.add_argument("--skip-sor", action="store_true", help="Skip Statistical Outlier Removal (when re-filtering an already-cleaned PLY)")
+    ap.add_argument("--output-spz-name", default="scene.spz", help="Output .spz filename in --output-dir (default: scene.spz)")
     ap.add_argument("--cell-size", type=float, default=None, help="Occupancy grid cell size in metres (default: 0.10)")
     ap.add_argument("--min-points", type=int, default=None, help="Min points for occupied cell (default: 5)")
     ap.add_argument("--inflation", type=float, default=None, help="Obstacle inflation radius in metres (default: 0.25)")
@@ -1043,6 +1113,13 @@ def main() -> None:
         walkable_radius_m=walkable_radius,
         min_opacity=min_opacity,
         max_scale_m=max_scale,
+        max_aspect_ratio=args.max_aspect_ratio,
+        aspect_min_scale_m=args.aspect_min_scale,
+        haze_opacity=args.haze_opacity,
+        haze_min_scale_m=args.haze_min_scale,
+        skip_crop_occupancy=args.skip_crop_occupancy,
+        skip_sor=args.skip_sor,
+        output_spz_name=args.output_spz_name,
         occupancy_cell_size=cell_size,
         occupancy_min_points=min_points,
         occupancy_inflation_m=inflation,

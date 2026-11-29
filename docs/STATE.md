@@ -1,6 +1,6 @@
 # Project State -- Namma Space
 
-> Last updated: 2026-11-29 (Phase 15c)
+> Last updated: 2026-11-29 (Phase 15d)
 
 ## What Is Done
 
@@ -8,6 +8,30 @@
 - [x] Pushed to GitHub remote `origin`: `https://github.com/Ishant-1826/namma_ml.git`.
 - [x] `requirements.txt` created and dependencies installed in `.venv`.
 - [x] `docs/COMPETITION.md` written detailing Techfest Round 1 rules, deliverables, criteria, and dates.
+
+### Phase 15d (2026-11-29): Free-Roam Render Quality, Sharpness & Brightness
+
+#### Done
+- [x] **Default Quality & High Preset Upgrade (`viewer/src/quality.ts`, `viewer/src/main.ts`, `viewer/index.html`)**:
+  - Default tier changed from `Med (0.75x)` to **`High (1.0x)`** (`btn-quality-high` active).
+  - High preset uses `resScale = 1.0`, `dprCap = 2.0`, `sparkEnableLod = false` (all `439,824` splats active, zero motion-triggered LOD downsampling), `sparkBlurAmount = 0.15` (sharper without shimmer vs `0.30` soft / `0.00` shimmering), `sparkMaxStdDev = sqrt(8)`.
+  - Verified live FPS on RTX 4060 Laptop GPU: **`134–138 FPS`** (`7.24 ms`) at `1262x624` (`103 FPS` at `2560x1440` emulated 2x DPR), well above the `>= 55 FPS` target.
+- [x] **Sustained Low-FPS Auto-Downgrade (`viewer/src/quality.ts`, `viewer/src/main.ts`)**:
+  - `AutoQualityMonitor` monitors FPS after a `2.5 s` startup/switch grace period; if FPS stays strictly `< 45 FPS` continuously for `3.0 s`, automatically steps down one preset (`High -> Med -> Low`) and displays a floating toast notification.
+- [x] **Brightness Default (`1.8x`) & In-App Control (`viewer/src/main.ts`, `viewer/index.html`, `viewer/src/style.css`)**:
+  - Audited color space (`srgb`), `encodeLinear = false`, `maxSh = 3`, and Brush DC luminance (`64/255` opacity-weighted). Verified `recolor = 1.8x` raises foreground mean (`61.61 -> 67.81` at spawn, `63.10 -> 69.57` at desks) with only `0.18%–0.54%` foreground pixels `>= 250` (`< 2%` threshold vs source video `~129`). Set `SplatMesh.recolor` default to `1.8x` (`localStorage` persisted, range `0.6x`–`2.4x`), with overlay slider + Reset button, `-` / `=` hotkeys, and `F3` stats display.
+- [x] **Asset & Pipeline Audit (`pipeline/postprocess_scene.py`, `docs/BLUR_REPORT.md`)**:
+  - Verified `scene.v1.spz` matches `outputs/home/web_assets_deploy_src/scene.spz` (`9,064,553 B`, SH3, PSNR `42.21 dB` vs `98.99 MiB` PLY).
+  - Added `--skip-sor`, `--max-aspect-ratio`, `--haze-opacity`, `--skip-crop-occupancy`, `--output-spz-name` to `postprocess_scene.py` and generated cleanup candidate `outputs/home/v1b/scene.v1b.spz` (`434,750` splats, `8.87 MB`, `1.2%` pruned) for A/B comparison; kept `scene.v1.spz` as the unchanged viewer default.
+  - Wrote full findings, metrics, shimmer analysis, and capture-data limitations in `docs/BLUR_REPORT.md` (with screenshots in `docs/reference/quality-tests/`).
+- [x] **Tests & Build**: Added `viewer/test/quality.test.ts` (5 unit tests); **185 / 185 Vitest tests passing** across 10 suites; `tsc && vite build` clean (`2.30 s`).
+
+**Reproduce / Verify:**
+```powershell
+cd viewer; npm test; npm run build
+```
+
+---
 
 ### Phase 15c (2026-11-29): Restore Beacon and Arrow Look from 0effa97
 
@@ -280,8 +304,9 @@ npx vite-node ../scripts/eval_backward.ts
 | `Esc` (Search open) | `ui/search_bar.ts` | Close search bar and restore pointer lock |
 | `Esc` (Authoring form open) | `ui/poi_authoring.ts` | Close POI edit/create modal (all other typing isolated) |
 | `1` | `main.ts` keydown | Quality preset: Low (0.5x) |
-| `2` | `main.ts` keydown | Quality preset: Med (0.75x) [default] |
-| `3` | `main.ts` keydown | Quality preset: High (1.0x) |
+| `2` | `main.ts` keydown | Quality preset: Med (0.75x) |
+| `3` | `main.ts` keydown | Quality preset: High (1.0x) [default] |
+| `-` / `=` (`+`) | `main.ts` keydown | Decrease / increase scene brightness (`0.6x`–`2.4x`, default `1.8x`) |
 | `B` | `main.ts` keydown | Toggle minimap |
 | `L` | `main.ts` -> `poiOverlay.toggleLabels()` | Toggle POI labels |
 | `P` | `main.ts` -> `poiAuthoring.toggle()` | Toggle POI authoring mode |

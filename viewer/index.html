@@ -77,6 +77,10 @@
         <span class="stats-value" id="stats-quality">—</span>
       </div>
       <div class="stats-item">
+        <span class="stats-label">Brightness:</span>
+        <span class="stats-value" id="stats-brightness">1.8x</span>
+      </div>
+      <div class="stats-item">
         <span class="stats-label">Walkable Limit:</span>
         <span class="stats-value" id="stats-walkable">ON</span>
       </div>
@@ -109,7 +113,7 @@
       <div class="start-header">
         <div class="start-title-row">
           <h1 class="start-title">Namma Space</h1>
-          <span class="start-badge">Phase 14d</span>
+          <span class="start-badge">Phase 15d</span>
         </div>
         <p class="start-subtitle">First-Person 3D Gaussian Splat Explorer with Collision Constraints</p>
       </div>
@@ -190,6 +194,10 @@
             <span class="control-desc">Quality: Low / Med / High</span>
           </div>
           <div class="control-row">
+            <span class="key-badge">- / =</span>
+            <span class="control-desc">Adjust scene brightness</span>
+          </div>
+          <div class="control-row">
             <span class="key-badge">F3</span>
             <span class="control-desc">Toggle telemetry stats panel</span>
           </div>
@@ -204,9 +212,28 @@
         <div class="quality-label">Render Quality:</div>
         <div class="quality-btn-group">
           <button type="button" class="quality-btn" data-quality="low" id="btn-quality-low">1 Low</button>
-          <button type="button" class="quality-btn active" data-quality="med" id="btn-quality-med">2 Med</button>
-          <button type="button" class="quality-btn" data-quality="high" id="btn-quality-high">3 High</button>
+          <button type="button" class="quality-btn" data-quality="med" id="btn-quality-med">2 Med</button>
+          <button type="button" class="quality-btn active" data-quality="high" id="btn-quality-high">3 High</button>
         </div>
+      </div>
+
+      <div class="brightness-section">
+        <div class="brightness-header">
+          <label class="quality-label" for="brightness-slider">Scene Brightness (- / =):</label>
+          <div class="brightness-actions">
+            <span class="brightness-value" id="brightness-value">1.8x</span>
+            <button type="button" class="brightness-reset-btn" id="btn-brightness-reset" title="Reset brightness to 1.8x">Reset</button>
+          </div>
+        </div>
+        <input
+          type="range"
+          id="brightness-slider"
+          class="brightness-slider"
+          min="0.6"
+          max="2.4"
+          step="0.1"
+          value="1.8"
+        />
       </div>
 
       <button type="button" class="start-button" id="start-btn">

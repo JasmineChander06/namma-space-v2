@@ -20,6 +20,15 @@ import { GuidanceHUD } from "./ui/guidance_hud";
 import { NavigationController } from "./ui/navigation_controller";
 import { BreadcrumbTrail } from "./nav/route_state";
 import { BreadcrumbRenderer } from "./ui/breadcrumb_renderer";
+import {
+  AutoQualityMonitor,
+  BRIGHTNESS_STEP,
+  clampBrightness,
+  DEFAULT_BRIGHTNESS,
+  DEFAULT_QUALITY_TIER,
+  QUALITY_PRESETS,
+  QualityTier,
+} from "./quality";
 
 // Asset base from Vite env (default empty = same origin)
 const ASSET_BASE = (import.meta.env.VITE_ASSET_BASE || "/scene").replace(/\/+$/, "");
@@ -44,45 +53,10 @@ export interface SceneManifest {
   splat_rotation_note?: string;
 }
 
-export type QualityTier = "low" | "med" | "high";
-
-interface QualityConfig {
-  name: QualityTier;
-  label: string;
-  resScale: number;
-  sparkLodSplatScale: number;
-  sparkLodRenderScale: number;
-  sparkMaxStdDev: number;
-}
-
-const QUALITY_PRESETS: Record<QualityTier, QualityConfig> = {
-  low: {
-    name: "low",
-    label: "Low (0.5x)",
-    resScale: 0.5,
-    sparkLodSplatScale: 0.5,
-    sparkLodRenderScale: 2.0,
-    sparkMaxStdDev: 2.0,
-  },
-  med: {
-    name: "med",
-    label: "Med (0.75x)",
-    resScale: 0.75,
-    sparkLodSplatScale: 0.75,
-    sparkLodRenderScale: 1.5,
-    sparkMaxStdDev: 2.45,
-  },
-  high: {
-    name: "high",
-    label: "High (1.0x)",
-    resScale: 1.0,
-    sparkLodSplatScale: 1.0,
-    sparkLodRenderScale: 1.0,
-    sparkMaxStdDev: Math.sqrt(8), // Spark default ~2.828
-  },
-};
+export type { QualityTier };
 
 const STORAGE_KEY_QUALITY = "namma_space_quality";
+const STORAGE_KEY_BRIGHTNESS = "namma_space_brightness";
 
 function loadSavedQuality(): QualityTier {
   try {
@@ -93,7 +67,7 @@ function loadSavedQuality(): QualityTier {
   } catch (err) {
     console.warn("[Viewer] Failed to read quality from localStorage", err);
   }
-  return "med";
+  return DEFAULT_QUALITY_TIER;
 }
 
 function saveQuality(quality: QualityTier): void {
@@ -101,6 +75,29 @@ function saveQuality(quality: QualityTier): void {
     localStorage.setItem(STORAGE_KEY_QUALITY, quality);
   } catch (err) {
     console.warn("[Viewer] Failed to write quality to localStorage", err);
+  }
+}
+
+function loadSavedBrightness(): number {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_BRIGHTNESS);
+    if (saved !== null) {
+      const parsed = Number(saved);
+      if (Number.isFinite(parsed)) {
+        return clampBrightness(parsed);
+      }
+    }
+  } catch (err) {
+    console.warn("[Viewer] Failed to read brightness from localStorage", err);
+  }
+  return DEFAULT_BRIGHTNESS;
+}
+
+function saveBrightness(value: number): void {
+  try {
+    localStorage.setItem(STORAGE_KEY_BRIGHTNESS, value.toFixed(2));
+  } catch (err) {
+    console.warn("[Viewer] Failed to write brightness to localStorage", err);
   }
 }
 
@@ -122,6 +119,10 @@ const btnQualityLow = document.getElementById("btn-quality-low") as HTMLButtonEl
 const btnQualityMed = document.getElementById("btn-quality-med") as HTMLButtonElement;
 const btnQualityHigh = document.getElementById("btn-quality-high") as HTMLButtonElement;
 
+const brightnessSlider = document.getElementById("brightness-slider") as HTMLInputElement | null;
+const brightnessValueLabel = document.getElementById("brightness-value") as HTMLSpanElement | null;
+const btnBrightnessReset = document.getElementById("btn-brightness-reset") as HTMLButtonElement | null;
+
 const statsPanel = document.getElementById("stats-panel") as HTMLDivElement;
 const statsFpsVal = document.getElementById("stats-fps") as HTMLSpanElement;
 const statsFrameTimeVal = document.getElementById("stats-frametime") as HTMLSpanElement;
@@ -131,6 +132,7 @@ const statsLoadTimeVal = document.getElementById("stats-loadtime") as HTMLSpanEl
 const statsPosVal = document.getElementById("stats-pos") as HTMLSpanElement;
 const statsYawVal = document.getElementById("stats-yaw") as HTMLSpanElement;
 const statsQualityVal = document.getElementById("stats-quality") as HTMLSpanElement;
+const statsBrightnessVal = document.getElementById("stats-brightness") as HTMLSpanElement | null;
 const statsWalkableVal = document.getElementById("stats-walkable") as HTMLSpanElement;
 const statsCollisionVal = document.getElementById("stats-collision") as HTMLSpanElement;
 const statsHeadbobVal = document.getElementById("stats-headbob") as HTMLSpanElement;
@@ -160,6 +162,9 @@ let currentSplatMesh: SplatMesh | null = null;
 let currentManifest: SceneManifest | null = null;
 let currentOccupancy: OccupancyGrid | null = null;
 let activeQualityTier: QualityTier = loadSavedQuality();
+let activeBrightness: number = loadSavedBrightness();
+const autoQualityMonitor = new AutoQualityMonitor(45, 3000, 2500);
+let autoDowngradeEnabled = true;
 
 let poiOverlay: POIOverlay;
 let poiCard: POICard;
@@ -245,9 +250,12 @@ function showError(url: string, message: string) {
 }
 
 // Quality & Resolution Scaling
-function applyQualitySettings(tier: QualityTier) {
+function applyQualitySettings(tier: QualityTier, persist = true) {
   activeQualityTier = tier;
-  saveQuality(tier);
+  if (persist) {
+    saveQuality(tier);
+  }
+  autoQualityMonitor.reset(true);
   const cfg = QUALITY_PRESETS[tier];
 
   // Update button active state
@@ -255,8 +263,7 @@ function applyQualitySettings(tier: QualityTier) {
   btnQualityMed.classList.toggle("active", tier === "med");
   btnQualityHigh.classList.toggle("active", tier === "high");
 
-  // Keep devicePixelRatio capped at 1.5, scaled by quality preset
-  const baseDpr = Math.min(window.devicePixelRatio, 1.5);
+  const baseDpr = Math.min(window.devicePixelRatio, cfg.dprCap);
   const finalPixelRatio = baseDpr * cfg.resScale;
   renderer.setPixelRatio(finalPixelRatio);
 
@@ -266,6 +273,8 @@ function applyQualitySettings(tier: QualityTier) {
       lodSplatScale?: number;
       lodRenderScale?: number;
       maxStdDev?: number;
+      blurAmount?: number;
+      enableLod?: boolean;
     };
     if ("lodSplatScale" in spark) {
       sparkAny.lodSplatScale = cfg.sparkLodSplatScale;
@@ -276,10 +285,40 @@ function applyQualitySettings(tier: QualityTier) {
     if ("maxStdDev" in spark) {
       sparkAny.maxStdDev = cfg.sparkMaxStdDev;
     }
+    if ("blurAmount" in spark) {
+      sparkAny.blurAmount = cfg.sparkBlurAmount;
+    }
+    if ("enableLod" in spark) {
+      sparkAny.enableLod = cfg.sparkEnableLod;
+    }
+    spark.setDirty();
   }
 
-  console.log(`[Viewer] Quality switched to: ${cfg.label} (DPR: ${finalPixelRatio.toFixed(2)})`);
+  console.log(`[Viewer] Quality switched to: ${cfg.label} (DPR: ${finalPixelRatio.toFixed(2)}, blur: ${cfg.sparkBlurAmount})`);
   statsQualityVal.textContent = cfg.label;
+}
+
+function applyBrightness(value: number, showToast = false) {
+  activeBrightness = clampBrightness(value);
+  saveBrightness(activeBrightness);
+
+  if (currentSplatMesh) {
+    currentSplatMesh.recolor.setScalar(activeBrightness);
+    spark?.setDirty();
+  }
+  const label = `${activeBrightness.toFixed(1)}x`;
+  if (brightnessSlider) {
+    brightnessSlider.value = activeBrightness.toFixed(1);
+  }
+  if (brightnessValueLabel) {
+    brightnessValueLabel.textContent = label;
+  }
+  if (statsBrightnessVal) {
+    statsBrightnessVal.textContent = label;
+  }
+  if (showToast && searchBar) {
+    searchBar.showToast(`Brightness: ${label}`);
+  }
 }
 
 // Initialize Three.js, SparkRenderer, FirstPersonControls, and Minimap
@@ -291,8 +330,9 @@ function initGraphics() {
   camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.05, 1000);
   clock = new THREE.Clock();
 
-  // WebGLRenderer: antialias false for 3DGS performance
-  renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+  // WebGLRenderer: antialias false for 3DGS performance (dev benchmark can pass ?aa=1)
+  const devBenchAA = import.meta.env.DEV && window.location.search.includes("aa=1");
+  renderer = new THREE.WebGLRenderer({ antialias: devBenchAA, powerPreference: "high-performance" });
   renderer.setSize(window.innerWidth, window.innerHeight);
   canvasContainer.replaceChildren(renderer.domElement);
 
@@ -303,8 +343,11 @@ function initGraphics() {
     maxStdDev: initialQuality.sparkMaxStdDev,
     lodSplatScale: initialQuality.sparkLodSplatScale,
     lodRenderScale: initialQuality.sparkLodRenderScale,
+    blurAmount: initialQuality.sparkBlurAmount,
+    enableLod: initialQuality.sparkEnableLod,
   });
   scene.add(spark);
+  applyBrightness(activeBrightness);
 
   // Minimap initialization
   minimap = new Minimap(minimapContainer);
@@ -673,18 +716,28 @@ function initGraphics() {
     controls.requestLock();
   });
 
-  // Quality button event listeners
+  // Quality & brightness control listeners
   btnQualityLow.addEventListener("click", (e) => {
     e.stopPropagation();
-    applyQualitySettings("low");
+    applyQualitySettings("low", true);
   });
   btnQualityMed.addEventListener("click", (e) => {
     e.stopPropagation();
-    applyQualitySettings("med");
+    applyQualitySettings("med", true);
   });
   btnQualityHigh.addEventListener("click", (e) => {
     e.stopPropagation();
-    applyQualitySettings("high");
+    applyQualitySettings("high", true);
+  });
+
+  brightnessSlider?.addEventListener("click", (e) => e.stopPropagation());
+  brightnessSlider?.addEventListener("input", (e) => {
+    e.stopPropagation();
+    applyBrightness(Number(brightnessSlider.value), false);
+  });
+  btnBrightnessReset?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    applyBrightness(DEFAULT_BRIGHTNESS, true);
   });
 
   // Keyboard shortcut listener
@@ -707,11 +760,15 @@ function initGraphics() {
     }
 
     if (e.code === "Digit1" || e.key === "1") {
-      applyQualitySettings("low");
+      applyQualitySettings("low", true);
     } else if (e.code === "Digit2" || e.key === "2") {
-      applyQualitySettings("med");
+      applyQualitySettings("med", true);
     } else if (e.code === "Digit3" || e.key === "3") {
-      applyQualitySettings("high");
+      applyQualitySettings("high", true);
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.code === "Minus" || e.key === "-")) {
+      applyBrightness(activeBrightness - BRIGHTNESS_STEP, true);
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.code === "Equal" || e.key === "=" || e.key === "+")) {
+      applyBrightness(activeBrightness + BRIGHTNESS_STEP, true);
     } else if (e.code === "KeyB") {
       const isVisible = minimap.toggle();
       statsMinimapVal.textContent = isVisible ? "ON (Key B)" : "OFF (Key B)";
@@ -788,8 +845,9 @@ function initGraphics() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
-    const baseDpr = Math.min(window.devicePixelRatio, 1.5);
-    renderer.setPixelRatio(baseDpr * QUALITY_PRESETS[activeQualityTier].resScale);
+    const cfg = QUALITY_PRESETS[activeQualityTier];
+    const baseDpr = Math.min(window.devicePixelRatio, cfg.dprCap);
+    renderer.setPixelRatio(baseDpr * cfg.resScale);
   });
 
   // Render loop: ZERO allocations per frame and stops while tab is hidden
@@ -827,7 +885,7 @@ function initGraphics() {
     // Update minimap player heading and dot at most 10 times per second
     minimap.update(camera.position.x, camera.position.z, controls.currentYawRad, now);
 
-    // Frame rate measurement
+    // Frame rate measurement & sustained low-FPS auto-downgrade
     frameCount++;
     const elapsedFps = now - lastFpsTime;
     if (elapsedFps >= 500) {
@@ -835,6 +893,15 @@ function initGraphics() {
       currentFrameTimeMs = elapsedFps / frameCount;
       frameCount = 0;
       lastFpsTime = now;
+
+      if (autoDowngradeEnabled && currentSplatMesh) {
+        const nextTier = autoQualityMonitor.update(currentFps, elapsedFps, activeQualityTier);
+        if (nextTier) {
+          applyQualitySettings(nextTier, false);
+          const nextLabel = QUALITY_PRESETS[nextTier].label;
+          searchBar?.showToast(`FPS below 45 for 3s — lowered quality to ${nextLabel}`);
+        }
+      }
     }
 
     // Update stats DOM at most 4 times per second (>= 250 ms)
@@ -858,6 +925,9 @@ function updateStatsDOM(): void {
   statsPosVal.textContent = `X: ${camera.position.x.toFixed(2)}, Y: ${camera.position.y.toFixed(2)}, Z: ${camera.position.z.toFixed(2)}`;
   statsYawVal.textContent = `${controls.currentYawDeg.toFixed(1)}° (North = -Z)`;
   statsQualityVal.textContent = QUALITY_PRESETS[activeQualityTier].label;
+  if (statsBrightnessVal) {
+    statsBrightnessVal.textContent = `${activeBrightness.toFixed(1)}x`;
+  }
   statsWalkableVal.textContent = controls.limitToWalkable ? "ON" : "OFF";
   statsCollisionVal.textContent = currentOccupancy ? `ON (r=${controls.playerRadius}m)` : "OFF";
   statsHeadbobVal.textContent = controls.headBobEnabled ? "ON (Key H)" : "OFF (Key H)";
@@ -991,11 +1061,16 @@ async function loadScene() {
     searchBar.setPOIs(activePOIs);
   }
 
-  // Identify splat file candidates
+  // Identify splat file candidates (dev benchmark can pass ?splatUrl=...)
+  const devParams = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
+  const devSplatUrl = devParams?.get("splatUrl");
+  const devLodParam = devParams?.get("lod");
+  const devLodOpt = devLodParam === "true" ? true : devLodParam === "quality" ? ("quality" as const) : undefined;
+
   const spzFileName = manifest.splat_files?.spz || "scene.spz";
   const splatFileName = manifest.splat_files?.splat || manifest.splat_file || "scene.splat";
 
-  const spzUrl = `${ASSET_BASE}/${spzFileName}`;
+  const spzUrl = devSplatUrl || `${ASSET_BASE}/${spzFileName}`;
   const splatUrl = `${ASSET_BASE}/${splatFileName}`;
 
   if (currentSplatMesh) {
@@ -1005,7 +1080,7 @@ async function loadScene() {
   }
 
   // Attempt 1: Load .spz first
-  showLoading(spzFileName);
+  showLoading(devSplatUrl || spzFileName);
   let loadedMesh: SplatMesh | null = null;
   let fileLoaded = "";
   let durationMs = 0;
@@ -1016,11 +1091,12 @@ async function loadScene() {
     console.log(`[Viewer] Attempting to load primary format .spz from: ${spzUrl}`);
     const mesh = new SplatMesh({
       url: spzUrl,
-      onProgress: (ev) => updateProgress(spzFileName, ev),
+      ...(devLodOpt !== undefined ? { lod: devLodOpt } : {}),
+      onProgress: (ev) => updateProgress(devSplatUrl || spzFileName, ev),
     });
     await mesh.initialized;
     loadedMesh = mesh;
-    fileLoaded = spzFileName;
+    fileLoaded = devSplatUrl ? devSplatUrl.split("/").pop() || spzFileName : spzFileName;
     durationMs = performance.now() - tStartSpz;
     console.log(`[Viewer] Successfully loaded .spz in ${durationMs.toFixed(1)} ms`);
   } catch (spzError) {
@@ -1072,8 +1148,10 @@ async function loadScene() {
   currentSplatMesh.rotation.set(euler[0], euler[1], euler[2], "XYZ");
   console.log(`[Viewer] Applied splat_rotation_euler: [${euler.join(", ")}]`);
 
-  // Add splat to scene
+  // Add splat to scene and apply saved brightness + quality
   scene.add(currentSplatMesh);
+  applyBrightness(activeBrightness);
+  applyQualitySettings(activeQualityTier, false);
 
   // Splat count verification
   const count = currentSplatMesh.numSplats ?? (currentSplatMesh.splats ? currentSplatMesh.splats.getNumSplats() : 0);
@@ -1245,6 +1323,169 @@ async function loadScene() {
       setTimeout(() => (window as any).__runRouteArrowScreenshots("before"), 1800);
     } else if (window.location.search.includes("arrowBench=after")) {
       setTimeout(() => (window as any).__runRouteArrowScreenshots("after"), 1800);
+    }
+
+    if (import.meta.env.DEV) {
+      (window as any).__qualityBench = {
+        getState: () => {
+          const gl = renderer.getContext();
+          const attrs = gl.getContextAttributes();
+          const bg = scene.background instanceof THREE.Color ? `#${scene.background.getHexString()}` : "";
+          return {
+            fps: currentFps,
+            frameTimeMs: Number(currentFrameTimeMs.toFixed(2)),
+            qualityTier: activeQualityTier,
+            pixelRatio: renderer.getPixelRatio(),
+            devicePixelRatio: window.devicePixelRatio,
+            drawingBuffer: [renderer.domElement.width, renderer.domElement.height],
+            renderSize: [spark.renderSize.x, spark.renderSize.y],
+            activeSplats: spark.activeSplats,
+            numSplats: currentSplatMesh?.numSplats ?? 0,
+            hasLodSplats: Boolean(currentSplatMesh?.packedSplats?.lodSplats),
+            lodInstancesSize: spark.lodInstances.size,
+            enableLod: spark.enableLod,
+            lodSplatScale: spark.lodSplatScale,
+            lodRenderScale: spark.lodRenderScale,
+            lodInflate: spark.lodInflate,
+            maxStdDev: spark.maxStdDev,
+            blurAmount: spark.blurAmount,
+            preBlurAmount: spark.preBlurAmount,
+            focalAdjustment: spark.focalAdjustment,
+            minSortIntervalMs: spark.minSortIntervalMs,
+            sortRadial: spark.sortRadial,
+            sorting: spark.sorting,
+            maxSh: currentSplatMesh?.maxSh ?? -1,
+            fileLoaded: loadedFileName,
+            loadDurationMs: Math.round(loadDurationMs),
+            antialias: Boolean(attrs?.antialias),
+            outputColorSpace: renderer.outputColorSpace,
+            toneMapping: renderer.toneMapping,
+            toneMappingExposure: renderer.toneMappingExposure,
+            bgHex: bg,
+            recolor: currentSplatMesh ? [currentSplatMesh.recolor.r, currentSplatMesh.recolor.g, currentSplatMesh.recolor.b] : null,
+          };
+        },
+        setFreeRoamPose: (x: number, y: number, z: number, yaw: number, pitch: number) => {
+          startOverlay.classList.add("hidden");
+          crosshair.classList.remove("visible");
+          if (poiOverlay.labelsVisible) poiOverlay.toggleLabels();
+          controls.teleportTo(x, y, z, yaw, pitch);
+          renderer.render(scene, camera);
+        },
+        setQuality: (tier: QualityTier, dprCap?: number) => {
+          applyQualitySettings(tier);
+          if (dprCap !== undefined) {
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, dprCap) * QUALITY_PRESETS[tier].resScale);
+          }
+          renderer.render(scene, camera);
+        },
+        setSparkParams: (opts: {
+          maxStdDev?: number;
+          blurAmount?: number;
+          preBlurAmount?: number;
+          focalAdjustment?: number;
+          lodInflate?: boolean;
+          enableLod?: boolean;
+          lodSplatScale?: number;
+          lodRenderScale?: number;
+          maxSh?: number;
+          recolorScalar?: number;
+          bgHex?: number;
+          uExposure?: number;
+          uGamma?: number;
+          toneMappingExposure?: number;
+          toneMapping?: THREE.ToneMapping;
+        }) => {
+          if (opts.maxStdDev !== undefined) spark.maxStdDev = opts.maxStdDev;
+          if (opts.blurAmount !== undefined) spark.blurAmount = opts.blurAmount;
+          if (opts.preBlurAmount !== undefined) spark.preBlurAmount = opts.preBlurAmount;
+          if (opts.focalAdjustment !== undefined) spark.focalAdjustment = opts.focalAdjustment;
+          if (opts.lodInflate !== undefined) spark.lodInflate = opts.lodInflate;
+          if (opts.enableLod !== undefined) spark.enableLod = opts.enableLod;
+          if (opts.lodSplatScale !== undefined) spark.lodSplatScale = opts.lodSplatScale;
+          if (opts.lodRenderScale !== undefined) spark.lodRenderScale = opts.lodRenderScale;
+          if (opts.maxSh !== undefined && currentSplatMesh) {
+            currentSplatMesh.maxSh = opts.maxSh;
+            currentSplatMesh.updateGenerator();
+          }
+          if (opts.recolorScalar !== undefined && currentSplatMesh) {
+            currentSplatMesh.recolor.setScalar(opts.recolorScalar);
+          }
+          if (opts.bgHex !== undefined) {
+            scene.background = new THREE.Color(opts.bgHex);
+          }
+          if (opts.uExposure !== undefined && (spark.uniforms as any).uExposure) {
+            (spark.uniforms as any).uExposure.value = opts.uExposure;
+          }
+          if (opts.uGamma !== undefined && (spark.uniforms as any).uGamma) {
+            (spark.uniforms as any).uGamma.value = opts.uGamma;
+          }
+          if (opts.toneMapping !== undefined) renderer.toneMapping = opts.toneMapping;
+          if (opts.toneMappingExposure !== undefined) renderer.toneMappingExposure = opts.toneMappingExposure;
+          spark.setDirty();
+          renderer.render(scene, camera);
+        },
+        dispatchWalkKey: (down: boolean) => {
+          window.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code: "KeyW", key: "w" }));
+        },
+        captureAndAnalyze: async (saveName?: string) => {
+          renderer.render(scene, camera);
+          // Read 2D offscreen copy BEFORE any async await so the WebGL backbuffer is still populated
+          const c = document.createElement("canvas");
+          const w = Math.min(640, renderer.domElement.width);
+          const h = Math.round((w * renderer.domElement.height) / Math.max(1, renderer.domElement.width));
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext("2d")!;
+          ctx.drawImage(renderer.domElement, 0, 0, w, h);
+          const d = ctx.getImageData(0, 0, w, h).data;
+          const dataUrl = renderer.domElement.toDataURL("image/png");
+          if (saveName) {
+            await fetch("/api/save-screenshot", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name: saveName, data: dataUrl, dir: "quality-tests" }),
+            });
+          }
+          let sum = 0;
+          let fgSum = 0;
+          let fgCnt = 0;
+          let lapSum = 0;
+          let lapCnt = 0;
+          const luma = new Float32Array(w * h);
+          for (let i = 0; i < w * h; i++) {
+            const r = d[i * 4];
+            const g = d[i * 4 + 1];
+            const b = d[i * 4 + 2];
+            const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            luma[i] = y;
+            sum += (r + g + b) / 3;
+            if (r > 20 || g > 20 || b > 20) {
+              fgSum += (r + g + b) / 3;
+              fgCnt++;
+            }
+          }
+          for (let py = 1; py < h - 1; py++) {
+            for (let px = 1; px < w - 1; px++) {
+              const idx = py * w + px;
+              const lap = 4 * luma[idx] - luma[idx - 1] - luma[idx + 1] - luma[idx - w] - luma[idx + w];
+              lapSum += lap * lap;
+              lapCnt++;
+            }
+          }
+          return {
+            meanRgb: Number((sum / (w * h)).toFixed(2)),
+            fgMeanRgb: fgCnt ? Number((fgSum / fgCnt).toFixed(2)) : 0,
+            fgPct: Number(((fgCnt * 100) / (w * h)).toFixed(1)),
+            laplacianVar: Number((lapSum / Math.max(1, lapCnt)).toFixed(2)),
+          };
+        },
+        waitFrames: async (n = 30) => {
+          for (let i = 0; i < n; i++) {
+            await new Promise((r) => requestAnimationFrame(r));
+          }
+        },
+      };
     }
   }
 }

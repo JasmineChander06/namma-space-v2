@@ -1,0 +1,126 @@
+{
+  "v1": {
+    "pose1_spawn": {
+      "fps": 32,
+      "qualityTier": "high",
+      "pixelRatio": 1,
+      "blurAmount": 0.15,
+      "enableLod": false,
+      "recolor": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "numSplats": 439824,
+      "fileLoaded": "scene.v1.spz",
+      "img": {
+        "meanRgb": 33.09,
+        "fgMeanRgb": 61.48,
+        "fgPct": 40.1,
+        "laplacianVar": 370.62
+      }
+    },
+    "pose2_desks": {
+      "fps": 126,
+      "qualityTier": "high",
+      "pixelRatio": 1,
+      "blurAmount": 0.15,
+      "enableLod": false,
+      "recolor": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "numSplats": 439824,
+      "fileLoaded": "scene.v1.spz",
+      "img": {
+        "meanRgb": 41.48,
+        "fgMeanRgb": 62.96,
+        "fgPct": 56.1,
+        "laplacianVar": 489.59
+      }
+    },
+    "pose3_angle": {
+      "fps": 126,
+      "qualityTier": "high",
+      "pixelRatio": 1,
+      "blurAmount": 0.15,
+      "enableLod": false,
+      "recolor": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "numSplats": 439824,
+      "fileLoaded": "scene.v1.spz",
+      "img": {
+        "meanRgb": 30.75,
+        "fgMeanRgb": 54.91,
+        "fgPct": 40.8,
+        "laplacianVar": 286.95
+      }
+    }
+  },
+  "v1b": {
+    "pose1_spawn": {
+      "fps": 126,
+      "qualityTier": "high",
+      "pixelRatio": 1,
+      "blurAmount": 0.15,
+      "enableLod": false,
+      "recolor": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "numSplats": 434750,
+      "fileLoaded": "scene.v1b.spz",
+      "img": {
+        "meanRgb": 32.03,
+        "fgMeanRgb": 60.88,
+        "fgPct": 38.4,
+        "laplacianVar": 367.87
+      }
+    },
+    "pose2_desks": {
+      "fps": 126,
+      "qualityTier": "high",
+      "pixelRatio": 1,
+      "blurAmount": 0.15,
+      "enableLod": false,
+      "recolor": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "numSplats": 434750,
+      "fileLoaded": "scene.v1b.spz",
+      "img": {
+        "meanRgb": 40.49,
+        "fgMeanRgb": 62.75,
+        "fgPct": 54.3,
+        "laplacianVar": 479.89
+      }
+    },
+    "pose3_angle": {
+      "fps": 117,
+      "qualityTier": "high",
+      "pixelRatio": 1,
+      "blurAmount": 0.15,
+      "enableLod": false,
+      "recolor": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "numSplats": 434750,
+      "fileLoaded": "scene.v1b.spz",
+      "img": {
+        "meanRgb": 29.97,
+        "fgMeanRgb": 55.03,
+        "fgPct": 38.8,
+        "laplacianVar": 284.93
+      }
+    }
+  }
+}
