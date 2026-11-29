@@ -3,8 +3,7 @@
  * Tests for Phase 15c: Restored 0effa97 (Phase 14b) route visuals in route_renderer.ts
  * - Wide destination light beacon (outer 0.08..0.16, inner 0.025..0.04), no proximity fade
  * - Transparent, unlit chevrons (opacity 0.90), 0.20 m per-segment spacing
- * - No ribbon, no lane offsets in Both mode (shared centreline)
- * - Both routes rendering simultaneously in Both mode
+ * - No ribbon, no lane offsets (shared centreline)
  * - Forward y = 0.030, return y = 0.032, both renderOrder 9999
  * - Beacon constant world-space scale (grows in screen space as user approaches)
  * - Arrow orientation points along travel direction (backward arrows point opposite)
@@ -56,10 +55,6 @@ describe("Phase 15c: Restored 0effa97 Route Visuals", () => {
     // No ribbon in Phase 15c
     expect(rr.isRibbonVisible).toBe(false);
     expect(rr.isReturnRibbonVisible).toBe(false);
-
-    rr.setVisibleDirection("both");
-    expect(rr.isRibbonVisible).toBe(false);
-    expect(rr.isReturnRibbonVisible).toBe(false);
   });
 
   it("3. Lays out chevrons with 0.20 m per-segment spacing", () => {
@@ -87,7 +82,7 @@ describe("Phase 15c: Restored 0effa97 Route Visuals", () => {
     expect(chevronMesh.count).toBe(5);
   });
 
-  it("4. Renders forward and return chevrons simultaneously in Both mode (centreline, no offsets)", () => {
+  it("4. Renders forward or return chevrons exclusively per direction mode", () => {
     const rr = new RouteRenderer();
     rr.setRoute(samplePath, sampleAnchor, "forward");
     rr.setRoute(
@@ -98,11 +93,6 @@ describe("Phase 15c: Restored 0effa97 Route Visuals", () => {
       { x: 1.0, z: 2.0 },
       "backward"
     );
-
-    // Set Both mode
-    rr.setVisibleDirection("both");
-    expect(rr.isForwardVisible).toBe(true);
-    expect(rr.isReturnVisible).toBe(true);
 
     // Set Backward mode
     rr.setVisibleDirection("backward");
@@ -273,7 +263,7 @@ describe("Phase 15c: Restored 0effa97 Route Visuals", () => {
     expect(retMesh.renderOrder).toBe(9999);
   });
 
-  it("10. Both mode: forward and return chevrons both on shared centreline (no lane offset)", () => {
+  it("10. Forward and return chevrons both use the shared centreline (no lane offset)", () => {
     const rr = new RouteRenderer();
     // Straight path along +Z
     const fwdPath: NavGridPoint[] = [
@@ -285,7 +275,6 @@ describe("Phase 15c: Restored 0effa97 Route Visuals", () => {
       { x: 0, z: 0 },
     ];
 
-    rr.setVisibleDirection("both");
     rr.setRoute(fwdPath, { x: 0, z: 5.0 }, "forward");
     rr.setRoute(retPath, { x: 0, z: -1.0 }, "backward");
 

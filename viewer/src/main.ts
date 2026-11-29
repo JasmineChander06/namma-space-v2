@@ -1213,13 +1213,6 @@ async function loadScene() {
       renderer.render(scene, camera);
       await save("ribbon_depthTest_off.png", captureCanvas());
 
-      // C. Both routes rendered together (cyan forward + amber return)
-      if (navController) {
-        navController.setDirectionMode("both");
-      }
-      renderer.render(scene, camera);
-      await save("both_routes_overview.png", captureCanvas());
-
       // D. Beacon proximity fade (< 3m from destination)
       if (targetPOI) {
         controls.teleportTo(targetPOI.anchor.x, 1.45, targetPOI.anchor.z - 1.8, 0, -0.1);
@@ -1297,14 +1290,7 @@ async function loadScene() {
       renderer.render(scene, camera);
       await save(`${tag}_backward.png`, { data: renderer.domElement.toDataURL("image/png") });
 
-      // Both
-      navController.setDirectionMode("both");
-      controls.teleportTo(...pose);
-      await new Promise((r) => setTimeout(r, 400));
-      renderer.render(scene, camera);
-      await save(`${tag}_both.png`, { data: renderer.domElement.toDataURL("image/png") });
-
-      // Wait briefly to sample fresh FPS under Both rendering
+      // Wait briefly to sample fresh FPS under Backward rendering
       await new Promise((r) => setTimeout(r, 700));
       await save(`telemetry_${tag}.json`, {
         json: {

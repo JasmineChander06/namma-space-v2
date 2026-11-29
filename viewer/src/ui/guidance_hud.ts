@@ -2,9 +2,9 @@
  * guidance_hud.ts
  * Real-time navigation guidance HUD overlay.
  * Displays:
- *  - Direction chips: Forward / Backward / Both
+ *  - Direction chips: Forward / Backward
  *  - Destination name / return target
- *  - Remaining walking distance and ETA (single or dual metrics)
+ *  - Remaining walking distance and ETA
  *  - Next direction instruction with turn icon
  *  - Route progress bar
  *  - Action buttons: "Follow Route (Key G)", "Return (Key K)", and "Clear Route (Key C)"
@@ -18,7 +18,7 @@
 import { NavigationInstruction } from "../nav/instructions";
 import { RouteState } from "../nav/route_state";
 
-export type GuidanceDirectionChip = "forward" | "backward" | "both";
+export type GuidanceDirectionChip = "forward" | "backward";
 
 export interface GuidanceHUDCallbacks {
   onFollowRoute?: () => void;
@@ -33,7 +33,6 @@ export class GuidanceHUD {
   private readonly chipsContainerEl: HTMLElement;
   private readonly chipForwardEl: HTMLButtonElement;
   private readonly chipBackwardEl: HTMLButtonElement;
-  private readonly chipBothEl: HTMLButtonElement;
 
   private readonly destNameEl: HTMLElement;
   private readonly instructionIconEl: HTMLElement;
@@ -42,12 +41,6 @@ export class GuidanceHUD {
   private readonly metricsSingleEl: HTMLElement;
   private readonly distanceEl: HTMLElement;
   private readonly etaEl: HTMLElement;
-
-  private readonly metricsDualEl: HTMLElement;
-  private readonly fwdDistEl: HTMLElement;
-  private readonly fwdEtaEl: HTMLElement;
-  private readonly retDistEl: HTMLElement;
-  private readonly retEtaEl: HTMLElement;
 
   private readonly progressBarEl: HTMLElement;
   private readonly btnFollowEl: HTMLButtonElement;
@@ -77,7 +70,6 @@ export class GuidanceHUD {
         <div class="guidance-direction-chips" id="guidance-direction-chips">
           <button type="button" class="guidance-chip active" id="chip-forward" data-dir="forward">Forward</button>
           <button type="button" class="guidance-chip" id="chip-backward" data-dir="backward">Backward</button>
-          <button type="button" class="guidance-chip" id="chip-both" data-dir="both">Both</button>
         </div>
 
         <!-- Header: Destination and Metrics -->
@@ -87,27 +79,11 @@ export class GuidanceHUD {
             <span class="guidance-dest-name" id="guidance-dest-name">Destination</span>
           </div>
 
-          <!-- Single Route Metrics -->
+          <!-- Route Metrics -->
           <div class="guidance-metrics-group" id="guidance-metrics-single">
             <span class="guidance-metric-distance" id="guidance-metric-distance">0.0 m</span>
             <span class="guidance-metric-dot">•</span>
             <span class="guidance-metric-eta" id="guidance-metric-eta">0 s</span>
-          </div>
-
-          <!-- Dual Route Metrics (Both mode) -->
-          <div class="guidance-metrics-dual hidden" id="guidance-metrics-dual">
-            <div class="guidance-metric-dual-row forward-color">
-              <span class="metric-dual-label">Fwd:</span>
-              <span id="guidance-metric-fwd-dist">0.0 m</span>
-              <span>•</span>
-              <span id="guidance-metric-fwd-eta">0 s</span>
-            </div>
-            <div class="guidance-metric-dual-row backward-color">
-              <span class="metric-dual-label">Ret:</span>
-              <span id="guidance-metric-ret-dist">0.0 m</span>
-              <span>•</span>
-              <span id="guidance-metric-ret-eta">0 s</span>
-            </div>
           </div>
         </div>
 
@@ -166,7 +142,6 @@ export class GuidanceHUD {
     this.chipsContainerEl = this.container.querySelector("#guidance-direction-chips") as HTMLElement;
     this.chipForwardEl = this.container.querySelector("#chip-forward") as HTMLButtonElement;
     this.chipBackwardEl = this.container.querySelector("#chip-backward") as HTMLButtonElement;
-    this.chipBothEl = this.container.querySelector("#chip-both") as HTMLButtonElement;
 
     this.destNameEl = this.container.querySelector("#guidance-dest-name") as HTMLElement;
     this.instructionIconEl = this.container.querySelector("#guidance-turn-icon") as HTMLElement;
@@ -175,12 +150,6 @@ export class GuidanceHUD {
     this.metricsSingleEl = this.container.querySelector("#guidance-metrics-single") as HTMLElement;
     this.distanceEl = this.container.querySelector("#guidance-metric-distance") as HTMLElement;
     this.etaEl = this.container.querySelector("#guidance-metric-eta") as HTMLElement;
-
-    this.metricsDualEl = this.container.querySelector("#guidance-metrics-dual") as HTMLElement;
-    this.fwdDistEl = this.container.querySelector("#guidance-metric-fwd-dist") as HTMLElement;
-    this.fwdEtaEl = this.container.querySelector("#guidance-metric-fwd-eta") as HTMLElement;
-    this.retDistEl = this.container.querySelector("#guidance-metric-ret-dist") as HTMLElement;
-    this.retEtaEl = this.container.querySelector("#guidance-metric-ret-eta") as HTMLElement;
 
     this.progressBarEl = this.container.querySelector("#guidance-progress-fill") as HTMLElement;
     this.btnFollowEl = this.container.querySelector("#btn-guidance-follow") as HTMLButtonElement;
@@ -215,7 +184,6 @@ export class GuidanceHUD {
     const chips = [
       { el: this.chipForwardEl, dir: "forward" as const },
       { el: this.chipBackwardEl, dir: "backward" as const },
-      { el: this.chipBothEl, dir: "both" as const },
     ];
 
     for (const { el, dir } of chips) {
@@ -231,11 +199,6 @@ export class GuidanceHUD {
     this._activeChip = dir;
     this.chipForwardEl.classList.toggle("active", dir === "forward");
     this.chipBackwardEl.classList.toggle("active", dir === "backward");
-    this.chipBothEl.classList.toggle("active", dir === "both");
-
-    const isBoth = dir === "both";
-    this.metricsSingleEl.classList.toggle("hidden", isBoth);
-    this.metricsDualEl.classList.toggle("hidden", !isBoth);
   }
 
   getDirectionChip(): GuidanceDirectionChip {
@@ -261,24 +224,6 @@ export class GuidanceHUD {
   }
 
   /**
-   * Updates dual metrics (forward and return) for "Both" mode.
-   */
-  updateDualMetrics(
-    forwardDistM: number,
-    forwardEtaS: number,
-    returnDistM: number,
-    returnEtaS: number
-  ): void {
-    this.fwdDistEl.textContent = `${forwardDistM.toFixed(1)} m`;
-    this.fwdEtaEl.textContent =
-      forwardEtaS >= 60 ? `${Math.floor(forwardEtaS / 60)}m ${forwardEtaS % 60}s` : `${forwardEtaS}s`;
-
-    this.retDistEl.textContent = `${returnDistM.toFixed(1)} m`;
-    this.retEtaEl.textContent =
-      returnEtaS >= 60 ? `${Math.floor(returnEtaS / 60)}m ${returnEtaS % 60}s` : `${returnEtaS}s`;
-  }
-
-  /**
    * Updates HUD contents from route state and instruction.
    */
   update(state: RouteState, instruction: NavigationInstruction): void {
@@ -296,14 +241,12 @@ export class GuidanceHUD {
       destIcon.textContent = state.direction === "backward" ? "↩️" : "📍";
     }
 
-    // 2. Metrics (if single mode)
-    if (this._activeChip !== "both") {
-      const distM = instruction.remainingDistanceM;
-      this.distanceEl.textContent = `${distM.toFixed(1)} m`;
+    // 2. Metrics
+    const distM = instruction.remainingDistanceM;
+    this.distanceEl.textContent = `${distM.toFixed(1)} m`;
 
-      const etaS = instruction.etaSeconds;
-      this.etaEl.textContent = etaS >= 60 ? `${Math.floor(etaS / 60)}m ${etaS % 60}s` : `${etaS}s`;
-    }
+    const etaS = instruction.etaSeconds;
+    this.etaEl.textContent = etaS >= 60 ? `${Math.floor(etaS / 60)}m ${etaS % 60}s` : `${etaS}s`;
 
     // 3. Progress bar
     const pct = Math.round(instruction.progressFraction * 100);
@@ -314,6 +257,12 @@ export class GuidanceHUD {
     this.instructionIconEl.textContent = this.getInstructionIcon(instruction.type);
 
     // 5. Button states
+    const isArrived = state.status === "arrived";
+    this.setFollowButtonDisabled(isArrived);
+    if (!isArrived) {
+      this.hideArrivalBanner();
+    }
+
     const followLabel = this.container.querySelector("#btn-guidance-follow-label");
     if (followLabel) {
       followLabel.textContent = state.autoWalkActive ? "Stop Walking" : "Follow Route";

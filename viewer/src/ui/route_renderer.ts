@@ -11,8 +11,7 @@
  *  - Smaller, denser chevrons: 0.20 m spacing, tip -0.09, wings ±0.065, notch 0.02
  *  - Transparent chevron material: opacity 0.90
  *  - Forward colour: #00e5ff; backward: #FFB000; both renderOrder 9999
- *  - Forward y = 0.030, return y = 0.032 (no ribbon, no lane offsets)
- *  - Both mode: dual-route rendered simultaneously on the shared centreline
+ *  - Forward y = 0.030, return y = 0.032 (no ribbon)
  */
 
 import * as THREE from "three";
@@ -75,7 +74,7 @@ export class RouteRenderer {
   private readonly _tempColor = new THREE.Color();
 
   // Current direction mode
-  private _visibleDir: "forward" | "backward" | "both" = "forward";
+  private _visibleDir: "forward" | "backward" = "forward";
 
   constructor() {
     this.group = new THREE.Group();
@@ -289,9 +288,9 @@ export class RouteRenderer {
   }
 
   /**
-   * Sets visibility of forward and backward route meshes and beacons.
+   * Sets visibility of forward or backward route meshes and beacons.
    */
-  setVisibleDirection(dir: "forward" | "backward" | "both"): void {
+  setVisibleDirection(dir: "forward" | "backward"): void {
     this._visibleDir = dir;
 
     if (dir === "forward") {
@@ -299,15 +298,9 @@ export class RouteRenderer {
       this._beaconGroup.visible = this._destinationAnchor !== null;
       this._returnChevronMesh.visible = false;
       this._returnBeaconGroup.visible = false;
-    } else if (dir === "backward") {
+    } else {
       this._chevronMesh.visible = false;
       this._beaconGroup.visible = false;
-      this._returnChevronMesh.visible = this._returnActiveCount > 0;
-      this._returnBeaconGroup.visible = this._returnDestinationAnchor !== null;
-    } else {
-      // both
-      this._chevronMesh.visible = this._activeCount > 0;
-      this._beaconGroup.visible = this._destinationAnchor !== null;
       this._returnChevronMesh.visible = this._returnActiveCount > 0;
       this._returnBeaconGroup.visible = this._returnDestinationAnchor !== null;
     }
@@ -397,7 +390,6 @@ export class RouteRenderer {
    * - Chevrons spread evenly per segment: Math.max(1, floor(segLen / 0.20))
    * - No beacon skip zone (chains run directly to anchor)
    * - Forward y = 0.030, return y = 0.032
-   * - Both routes use the shared centreline (no lane offsets)
    */
   private _buildChevrons(
     path: NavGridPoint[],

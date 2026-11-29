@@ -108,37 +108,21 @@ const { pois } = loadPOIs(rawPoiData, grid);
 
 describe("Phase 14: Backward Path UI and Control Logic", () => {
   // 1. Direction Chips State & UI
-  describe("1. Direction Chips & Dual Metrics", () => {
-    it("initializes with 'forward' chip active and switches correctly", () => {
+  describe("1. Direction Chips", () => {
+    it("initializes with 'forward' chip active and switches between forward and backward", () => {
       const onDirChange = vi.fn();
       const hud = new GuidanceHUD({ onDirectionChange: onDirChange });
 
       expect(hud.getDirectionChip()).toBe("forward");
+      expect(document.getElementById("chip-both")).toBeNull();
 
       // Switch to backward
       hud.setDirectionChip("backward");
       expect(hud.getDirectionChip()).toBe("backward");
 
-      // Switch to both
-      hud.setDirectionChip("both");
-      expect(hud.getDirectionChip()).toBe("both");
-
       // Switch back to forward
       hud.setDirectionChip("forward");
       expect(hud.getDirectionChip()).toBe("forward");
-    });
-
-    it("updates dual metrics in both mode", () => {
-      const hud = new GuidanceHUD();
-      hud.show();
-      hud.setDirectionChip("both");
-
-      hud.updateDualMetrics(10.5, 8, 11.2, 9);
-      const fwdDistEl = document.getElementById("guidance-metric-fwd-dist");
-      const retDistEl = document.getElementById("guidance-metric-ret-dist");
-
-      expect(fwdDistEl?.textContent).toBe("10.5 m");
-      expect(retDistEl?.textContent).toBe("11.2 m");
     });
   });
 
@@ -281,10 +265,13 @@ describe("Phase 14: Backward Path UI and Control Logic", () => {
       navCtrl.setDirectionMode("backward");
       expect(navCtrl.getDirectionMode()).toBe("backward");
       expect(routeRenderer.isReturnVisible).toBe(true);
+      expect(routeRenderer.isForwardVisible).toBe(false);
 
-      // Switch to both
-      navCtrl.setDirectionMode("both");
-      expect(navCtrl.getDirectionMode()).toBe("both");
+      // Switch back to forward
+      navCtrl.setDirectionMode("forward");
+      expect(navCtrl.getDirectionMode()).toBe("forward");
+      expect(routeRenderer.isForwardVisible).toBe(true);
+      expect(routeRenderer.isReturnVisible).toBe(false);
 
       // Clear route clears everything
       navCtrl.clearRoute();

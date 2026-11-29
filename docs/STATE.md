@@ -1,6 +1,6 @@
 # Project State -- Namma Space
 
-> Last updated: 2026-11-29 (Phase 15d)
+> Last updated: 2026-11-29 (Phase 14g)
 
 ## What Is Done
 
@@ -8,6 +8,26 @@
 - [x] Pushed to GitHub remote `origin`: `https://github.com/Ishant-1826/namma_ml.git`.
 - [x] `requirements.txt` created and dependencies installed in `.venv`.
 - [x] `docs/COMPETITION.md` written detailing Techfest Round 1 rules, deliverables, criteria, and dates.
+
+### Phase 14g (2026-11-29): Remove "Both" Route View & Re-Enable Follow Route After Return
+
+#### Done
+- [x] **Removed "Both" Route View (`viewer/src/ui/guidance_hud.ts`, `viewer/src/ui/navigation_controller.ts`, `viewer/src/ui/route_renderer.ts`, `viewer/src/style.css`, `viewer/src/main.ts`)**:
+  - Removed `#chip-both` button, `"both"` from `GuidanceDirectionChip`, dual-route metrics (`#guidance-metrics-dual`, `updateDualMetrics`), and `setVisibleDirection("both")` simultaneous rendering.
+  - Route panel keeps strictly two chips: **`Forward`** and **`Backward`**.
+  - Left pointer lock, `Esc` / start-overlay behaviour, POI card, key bindings, pathfinding, and route chevron/beacon visuals untouched.
+- [x] **Follow Route (`G`) After Return (`K`) Fix (`viewer/src/ui/navigation_controller.ts`, `viewer/src/ui/guidance_hud.ts`)**:
+  - `planReturnRoute()` and `GuidanceHUD.update()` now re-enable Follow Route (`G`) whenever an active forward or return route is navigating; disabled only in the `arrived` state with no active route.
+- [x] **Characterization Tests & Verification (`viewer/test/characterization_ui.test.ts`, `viewer/test/backward_ui.test.ts`, `viewer/test/route_visuals.test.ts`)**:
+  - Added `viewer/test/characterization_ui.test.ts` (5 tests covering first-load/Esc overlay, POI card next to overlay, Navigate route start, Return `K` switching to Backward chip, and Follow Route re-enablement after Return).
+  - Updated `backward_ui.test.ts` and `route_visuals.test.ts` to remove `Both`-mode assertions.
+
+**Reproduce / Verify:**
+```powershell
+cd viewer; npm test; npm run build
+```
+
+---
 
 ### Phase 15d (2026-11-29): Free-Roam Render Quality, Sharpness & Brightness
 

@@ -69,19 +69,9 @@ export class NavigationController {
   private _returnPOI: POI | null = null;
 
   private _directionMode: GuidanceDirectionChip = "forward";
-  private _lastPlannedRoute: "forward" | "backward" = "forward";
 
   // Pre-allocated temporaries to guarantee ZERO per-frame heap allocations
   private readonly _projTemp: PathProjection = {
-    nearestPoint: { x: 0, z: 0 },
-    distanceOffPathM: 0,
-    segmentIndex: 0,
-    segmentT: 0,
-    distanceAlongPathM: 0,
-    remainingDistanceM: 0,
-  };
-
-  private readonly _projDualTemp: PathProjection = {
     nearestPoint: { x: 0, z: 0 },
     distanceOffPathM: 0,
     segmentIndex: 0,
@@ -134,13 +124,10 @@ export class NavigationController {
   }
 
   setDirectionMode(mode: GuidanceDirectionChip): void {
-    // If switching to backward/both but no return path exists yet, attempt to plan one.
+    // If switching to backward but no return path exists yet, attempt to plan one.
     // If planReturnRoute returns false (e.g. "already at start"), still apply the mode switch
     // so the chip UI reflects the user's selection.
     if (mode === "backward" && !this._returnPath) {
-      this.planReturnRoute();
-    }
-    if (mode === "both" && !this._returnPath) {
       this.planReturnRoute();
     }
 
@@ -239,7 +226,6 @@ export class NavigationController {
     this._forwardAnchor = targetPOI.anchor;
     this._forwardLengthM = success.lengthM;
     this._forwardPOI = targetPOI;
-    this._lastPlannedRoute = "forward";
     this._directionMode = "forward";
 
     this.config.routeRenderer.setRoute(success.points, targetPOI.anchor, "forward");
@@ -256,6 +242,10 @@ export class NavigationController {
 
     // Pulse minimap pin
     this.config.minimap.pulsePOI(targetPOI.id, 2000);
+
+    // Re-enable Follow Route button (e.g. when returning after forward arrival)
+    this.config.guidanceHUD.hideArrivalBanner();
+    this.config.guidanceHUD.setFollowButtonDisabled(false);
 
     // Update guidance HUD
     generateInstruction(
@@ -346,10 +336,7 @@ export class NavigationController {
     this._returnAnchor = returnPOI.anchor;
     this._returnLengthM = s.lengthM;
     this._returnPOI = returnPOI;
-    this._lastPlannedRoute = "backward";
-    if (this._directionMode !== "both") {
-      this._directionMode = "backward";
-    }
+    this._directionMode = "backward";
 
     this._state = startNavigationRoute(
       this._state,
@@ -388,6 +375,10 @@ export class NavigationController {
       s.rawPoints,
       s.exploredCells
     );
+
+    // Re-enable Follow Route button (e.g. when returning after forward arrival)
+    this.config.guidanceHUD.hideArrivalBanner();
+    this.config.guidanceHUD.setFollowButtonDisabled(false);
 
     // Update guidance HUD
     generateInstruction(
@@ -431,7 +422,6 @@ export class NavigationController {
     this._returnLengthM = 0;
     this._returnPOI = null;
     this._directionMode = "forward";
-    this._lastPlannedRoute = "forward";
 
     this._lastSegIdx = 0;
     this._precomputedTurns = [];
@@ -631,30 +621,12 @@ export class NavigationController {
     }
 
     // 6. Update 3D floor route renderer (chevrons distance fade & beacon spin)
-    if (this._directionMode === "both" && this._forwardPath && this._returnPath) {
-      projectPlayerOnPath(this._forwardPath, cam.position.x, cam.position.z, this._projTemp);
-      projectPlayerOnPath(this._returnPath, cam.position.x, cam.position.z, this._projDualTemp);
-
-      const fwdRemM = this._projTemp.remainingDistanceM;
-      const fwdEta = Math.round(fwdRemM / WALK_SPEED_MPS);
-      const retRemM = this._projDualTemp.remainingDistanceM;
-      const retEta = Math.round(retRemM / WALK_SPEED_MPS);
-
-      this.config.guidanceHUD.updateDualMetrics(fwdRemM, fwdEta, retRemM, retEta);
-      this.config.routeRenderer.update(
-        this._projTemp.distanceAlongPathM,
-        nowMs,
-        this._projDualTemp.distanceAlongPathM,
-        cam.position
-      );
-    } else {
-      this.config.routeRenderer.update(
-        this._projTemp.distanceAlongPathM,
-        nowMs,
-        undefined,
-        cam.position
-      );
-    }
+    this.config.routeRenderer.update(
+      this._projTemp.distanceAlongPathM,
+      nowMs,
+      undefined,
+      cam.position
+    );
 
     // 7. Update HUD DOM
     this.config.guidanceHUD.update(this._state, this._instTemp);
@@ -725,18 +697,14 @@ export class NavigationController {
    */
   private stepAutoWalk(dt: number, nowMs: number): void {
     const activePath =
-      this._directionMode === "forward"
-        ? (this._forwardPath ?? this._state.path)
-        : this._directionMode === "backward"
+      this._directionMode === "backward"
         ? (this._returnPath ?? this._state.path)
-        : (this._lastPlannedRoute === "backward" ? (this._returnPath ?? this._state.path) : (this._forwardPath ?? this._state.path));
+        : (this._forwardPath ?? this._state.path);
 
     const activePOI =
-      this._directionMode === "forward"
-        ? (this._forwardPOI ?? this._state.targetPOI)
-        : this._directionMode === "backward"
+      this._directionMode === "backward"
         ? (this._returnPOI ?? this._state.targetPOI)
-        : (this._lastPlannedRoute === "backward" ? (this._returnPOI ?? this._state.targetPOI) : (this._forwardPOI ?? this._state.targetPOI));
+        : (this._forwardPOI ?? this._state.targetPOI);
 
     if (!activePath || !activePOI) return;
 
