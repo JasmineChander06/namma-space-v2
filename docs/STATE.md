@@ -1,10 +1,22 @@
 # Project State -- Namma Space
 
-> Last updated: 2026-11-29 (Phase 14g)
+> Last updated: 2026-11-29 (v2 Pages Deploy)
 
 Phase 21 paused; partial work stashed as phase21-partial; resume after Round 2 for Round 3.
 
 ## What Is Done
+
+### Deployment (2026-11-29): v2 Cloudflare Pages (`namma-space-v2`)
+- **Production URL**: `https://namma-space-v2.pages.dev/`
+- **Latest Deployment URL**: `https://998c6cc6.namma-space-v2.pages.dev`
+- **Headers verified (`curl.exe -I`)**: `HTTP/1.1 200 OK`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`
+- **Redeploy commands**:
+  ```powershell
+  cd viewer; npm run build; cd ..
+  npx wrangler pages deploy viewer/dist --project-name namma-space-v2 --branch main
+  # Or using the guarded deploy script:
+  powershell -ExecutionPolicy Bypass -File scripts/deploy_v2.ps1 -Force
+  ```
 
 - [x] Repository scaffolded (directory structure, AGENTS.md, configs, docs).
 - [x] Pushed to GitHub remote `origin`: `https://github.com/Ishant-1826/namma_ml.git`.
