@@ -2,25 +2,30 @@
 # Replace every "[FILL]" value with your real team/capture details, then run:
 #   python scripts/build_abstract.py
 
-team_id: "[FILL]"
-team_name: "[FILL]"
+team_id: "TM-DB85580E2AD"
+team_name: "GIT_PUSH_US"
 
 members:
-  - name: "[FILL]"
-    lead: true
-    college: "[FILL]"
-    year_programme: "[FILL]"
-    role: "[FILL]"
-  - name: "[FILL]"
+  - name: "Tanishq Chaudhari"
     lead: false
-    college: "[FILL]"
-    year_programme: "[FILL]"
-    role: "[FILL]"
-  - name: "[FILL]"
+    college: "Indian Institute of Information and Technology, Kota"
+    year_programme: "2nd year, B.Tech Computer Science and Engineering"
+    role: "Video, abstract, testing"
+  - name: "Parth Bhardwaj"
     lead: false
-    college: "[FILL]"
-    year_programme: "[FILL]"
-    role: "[FILL]"
+    college: "Indian Institute of Information and Technology, Kota"
+    year_programme: "2nd year, B.Tech Artificial Intelligence and Data Engineering"
+    role: "Navigation, POIs"
+  - name: "Jasmine Chander"
+    lead: false
+    college: "Indian Institute of Information and Technology, Kota"
+    year_programme: "2nd year, B.Tech Artificial Intelligence and Data Engineering"
+    role: "Web app, minimap"
+  - name: "Ishant Gupta"
+    lead: false
+    college: "Indian Institute of Information and Technology, Kota"
+    year_programme: "2nd year, B.Tech Artificial Intelligence and Data Engineering"
+    role: "Capture SOP, reconstruction"
 
 capture:
   phone_model: "[FILL]"
