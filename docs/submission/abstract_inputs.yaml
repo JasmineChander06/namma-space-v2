@@ -28,17 +28,17 @@ members:
     role: "Capture SOP, reconstruction"
 
 capture:
-  phone_model: "[FILL]"
-  venue_name: "[FILL]"
-  city: "[FILL]"
-  captured_by: "[FILL]"
-  approx_area_sqm: "[FILL]"
+  phone_model: "SM-A266B/DS"
+  venue_name: "Lecture Hall (IIIT Kota)"
+  city: "Kota"
+  captured_by: "Tanishq Chaudhari"
+  approx_area_sqm: "~71.5 m2 interior (21.95 m2 walkable)"
 
 tape_measurements:
-  wall_length_m: "[FILL]"
-  wall_width_m: "[FILL]"
-  ceiling_height_m: "[FILL]"
-  scale_error_summary: "[FILL]"
+  wall_length_m: "11.85 m (door to last bench)"
+  wall_width_m: "7.72 m (black table to last row)"
+  ceiling_height_m: "4.10 m (configs/default.yaml)"
+  scale_error_summary: "mean 3.1%, max 4.2% (3 tape-measured routes: 0.96 m, 7.72 m, 11.85 m)"
 
 links:
   demo_video_url: "[FILL]"

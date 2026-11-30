@@ -203,7 +203,7 @@ ol.steps li {
   </table>
 
   <h2>Summary</h2>
-  <p>We reconstruct an indoor lecture hall (<span class="fill">[FILL: Venue / Hall name]</span>, <span class="fill">[FILL: Approx area m2]</span>, single floor) from handheld smartphone videos into an interactive browser navigation app. Users roam in first-person with WASD + pointer-lock mouse, view a live minimap, click 3D POI labels, fuzzy-search destinations, and follow obstacle-free A* routes with turn-by-turn guidance and one-key return routing (<code>K</code>). Approach: <b>hybrid</b> &mdash; a compressed 3D Gaussian Splat (<code>.spz</code>) provides the photorealistic view while a metric 2D occupancy grid derived from the aligned splats handles wall-sliding collision and pathfinding. Hardware: one smartphone and a measuring tape; training ran on an RTX 5050 Laptop GPU (8 GB VRAM).</p>
+  <p>We reconstruct an indoor lecture hall (Lecture Hall (IIIT Kota), ~71.5 m2 interior (21.95 m2 walkable), single floor) from handheld smartphone videos into an interactive browser navigation app. Users roam in first-person with WASD + pointer-lock mouse, view a live minimap, click 3D POI labels, fuzzy-search destinations, and follow obstacle-free A* routes with turn-by-turn guidance and one-key return routing (<code>K</code>). Approach: <b>hybrid</b> &mdash; a compressed 3D Gaussian Splat (<code>.spz</code>) provides the photorealistic view while a metric 2D occupancy grid derived from the aligned splats handles wall-sliding collision and pathfinding. Hardware: one smartphone and a measuring tape; training ran on an RTX 5050 Laptop GPU (8 GB VRAM).</p>
 
   <h2>Architecture</h2>
   <div class="arch-row">
@@ -222,7 +222,7 @@ ol.steps li {
   <div class="fig-cap">Fig 1. System architecture &mdash; deployed statically to Cloudflare Pages (COOP/COEP enabled).</div>
 
   <h2>Data</h2>
-  <p>Captured by <span class="fill">[FILL: Who captured]</span> in <span class="fill">[FILL: Venue / Hall name]</span>, <span class="fill">[FILL: City]</span> on <b>21 Oct 2026</b> with a <span class="fill">[FILL: Phone model]</span>: <b>2 videos</b> (<code>20261021_195555.mp4</code>, 202.2 s eye-level; <code>20261021_195930.mp4</code>, 208.4 s chest-level; total <b>6 min 51 s</b>, 1920&times;1080 at 30 fps) yielded <b>450 frames</b> at 3 fps, of which <b>446</b> registered in COLMAP to train <code>scene.v1.spz</code>. Two additional backward-pass captures from <b>27 Oct 2026</b> (<code>20261027_191041.mp4</code>, <code>20261027_191656.mp4</code>; 6 min 22 s) are stored in <code>data_videos/</code> for future multi-session training and were not used in <code>scene.v1.spz</code>. <b>No public dataset, pre-trained scene, third-party capture or AI-generated model is used.</b></p>
+  <p>Captured by Tanishq Chaudhari in Lecture Hall (IIIT Kota), Kota on <b>21 Oct 2026</b> with a SM-A266B/DS: <b>2 videos</b> (<code>20261021_195555.mp4</code>, 202.2 s eye-level; <code>20261021_195930.mp4</code>, 208.4 s chest-level; total <b>6 min 51 s</b>, 1920&times;1080 at 30 fps) yielded <b>450 frames</b> at 3 fps, of which <b>446</b> registered in COLMAP to train <code>scene.v1.spz</code>. Two additional backward-pass captures from <b>27 Oct 2026</b> (<code>20261027_191041.mp4</code>, <code>20261027_191656.mp4</code>; 6 min 22 s) are stored in <code>data_videos/</code> for future multi-session training and were not used in <code>scene.v1.spz</code>. <b>No public dataset, pre-trained scene, third-party capture or AI-generated model is used.</b></p>
   <div class="page-footer">Page 1 of 5</div>
 </div>
 
@@ -231,7 +231,7 @@ ol.steps li {
   <h1 class="page-title">Page 2: Data Capture SOP</h1>
   <p class="subtitle">Detailed enough that a different person, following only this page, produces the same capture</p>
 
-  <p><b>Device &amp; settings.</b> Smartphone with &ge;12 MP main 1&times; lens (captured with <span class="fill">[FILL: Phone model]</span>; no ultra-wide, telephoto or digital zoom). Standard Rec.709 8-bit SDR video at 30 fps, landscape orientation, EIS software stabilisation off, HDR/filters off. SOP target is 4K (3840&times;2160) with locked exposure (AE-L, shutter &ge;1/120 s, ISO &lt;800), focus (AF-L ~2.5 m), and white balance (AWB-L).</p>
+  <p><b>Device &amp; settings.</b> Smartphone with &ge;12 MP main 1&times; lens (captured with SM-A266B/DS; no ultra-wide, telephoto or digital zoom). Standard Rec.709 8-bit SDR video at 30 fps, landscape orientation, EIS software stabilisation off, HDR/filters off. SOP target is 4K (3840&times;2160) with locked exposure (AE-L, shutter &ge;1/120 s, ISO &lt;800), focus (AF-L ~2.5 m), and white balance (AWB-L).</p>
 
   <p><b>Lighting.</b> Indoor room lights ON; curtains/windows controlled to avoid blown highlights or moving sun patches; reflective screens/monitors off; no moving people or furniture during capture.</p>
 
@@ -287,8 +287,8 @@ ol.steps li {
   <h2>Results</h2>
   <table>
     <tr><th style="width:20%;">Metric</th><th style="width:48%;">Value</th><th style="width:32%;">How measured</th></tr>
-    <tr><td>Coverage &amp; scale</td><td><span class="fill">[FILL: Approx area m2]</span> lecture hall, 1 floor; 99&times;120 grid (0.1 m cells, 2,195 walkable)</td><td><code>occupancy.json</code> &amp; <code>docs/floorplan.json</code></td></tr>
-    <tr><td>Scale error</td><td>0.04 m / 0.23 m / 0.26 m error on 0.96 m / 7.72 m / 11.85 m routes (2.2%-4.2%; docs/NAV_EVAL.md); room tape: <span class="fill">[FILL: Room wall tape check]</span></td><td>HUD vs physical tape (<code>docs/NAV_EVAL.md</code>)</td></tr>
+    <tr><td>Coverage &amp; scale</td><td>~71.5 m2 interior (21.95 m2 walkable) lecture hall, 1 floor; 99&times;120 grid (0.1 m cells, 2,195 walkable)</td><td><code>occupancy.json</code> &amp; <code>docs/floorplan.json</code></td></tr>
+    <tr><td>Scale error</td><td>0.04 m / 0.23 m / 0.26 m error on 0.96 m / 7.72 m / 11.85 m routes; mean 3.1%, max 4.2% (3 tape-measured routes: 0.96 m, 7.72 m, 11.85 m)</td><td>HUD vs physical tape (<code>docs/NAV_EVAL.md</code>)</td></tr>
     <tr><td>Image quality</td><td>PSNR <b>23.97 dB</b>, SSIM <b>0.8903</b>, LPIPS <b>0.2698</b> (30k); <code>.spz</code> vs PLY: <b>42.21 dB</b></td><td>10% holdout (45 frames); <code>docs/BLUR_REPORT.md</code></td></tr>
     <tr><td>Model &amp; tests</td><td><b>439,824</b> splats, <b>8.64 MiB</b> (<code>scene.v1.spz</code>); <b>9</b> POIs; <b>189 / 189 (11 suites)</b> tests passing</td><td><code>scene.json</code>, <code>poi.json</code>, <code>npm test</code></td></tr>
     <tr><td>Processing time</td><td>~40.8 min Brush 30k training (3.61 GB peak VRAM); 9.1 min fast 7k</td><td>RTX 5050 Laptop 8 GB (<code>docs/STATE.md</code>)</td></tr>
@@ -342,7 +342,7 @@ ol.steps li {
     </tr>
   </table>
 
-  <p style="margin-top:10pt;"><b>Consistency.</b> This abstract, the walkthrough video and the live web app all correspond to repo branch <code>round2-backward-path</code>, commit <code>159a88c</code>.</p>
+  <p style="margin-top:10pt;"><b>Consistency.</b> This abstract, the walkthrough video and the live web app all correspond to repo branch <code>round2-backward-path</code>, commit <code>a983361</code>.</p>
   <div class="page-footer">Page 5 of 5</div>
 </div>
 </body></html>

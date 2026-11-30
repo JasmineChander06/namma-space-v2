@@ -320,8 +320,8 @@ def render_abstract_html(inputs: Dict[str, Any], facts: Dict[str, Any], telemetr
     area_sqm = val_or_fill(cap.get("approx_area_sqm"), "Approx area m2")
 
     scale_err = (
-        "0.04 m / 0.23 m / 0.26 m error on 0.96 m / 7.72 m / 11.85 m routes (2.2%-4.2%; docs/NAV_EVAL.md); room tape: "
-        + val_or_fill(tape.get("scale_error_summary"), "Room wall tape check")
+        "0.04 m / 0.23 m / 0.26 m error on 0.96 m / 7.72 m / 11.85 m routes; "
+        + val_or_fill(tape.get("scale_error_summary"), "Tape scale check")
     )
 
     thumb_dir = (REPO_ROOT / "docs" / "submission" / "abstract").resolve().as_uri()
