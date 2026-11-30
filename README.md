@@ -94,7 +94,7 @@ The viewer includes an interactive authoring tool for venue managers:
    * Enter the name (e.g. `Balcony Door`), category (`door`, `bench`, `table`, `window`, `stage`, `tape`, `general`), optional search aliases, and a descriptive note.
 4. **Export Dataset**:
    * Click **Export poi.json** in the toolbar to download the updated JSON file.
-   * Save the file over `viewer/public/scene/poi.json`.
+   * **Important:** If the POIs are edited, `poi.json` **must** be exported and saved in `viewer/public/scene/poi.json` (overwriting the existing file) so the updated POIs are included in builds and deployments rather than remaining only in browser `localStorage`.
 5. **Validate**:
    * Run the offline validation tool to verify reachability and clearances:
      ```bash
