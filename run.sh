@@ -2,19 +2,41 @@
 # Starts the Namma Space v2 web app locally so judges can open it in a browser.
 # Usage:  bash run.sh            (default port 8000)
 #         bash run.sh 9000       (custom port)
-# Needs only Python 3 (preinstalled on macOS/Linux). No npm install, no internet.
+#         bash run.sh --build    (force rebuild viewer/ before serving)
+# Serves site/ or viewer/dist/ with Python 3 (COOP/COEP enabled), or auto-builds viewer/ if needed.
 
 set -euo pipefail
-PORT="${1:-8000}"
+FORCE_BUILD=0
+PORT="8000"
+for arg in "$@"; do
+  case "$arg" in
+    --build|-b) FORCE_BUILD=1 ;;
+    *) PORT="$arg" ;;
+  esac
+done
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-if [ -f "$SCRIPT_DIR/site/index.html" ]; then
+if [ "$FORCE_BUILD" -eq 0 ] && [ -f "$SCRIPT_DIR/site/index.html" ]; then
   DIR="$SCRIPT_DIR/site"
-elif [ -f "$SCRIPT_DIR/viewer/dist/index.html" ]; then
+elif [ "$FORCE_BUILD" -eq 0 ] && [ -f "$SCRIPT_DIR/viewer/dist/index.html" ]; then
+  DIR="$SCRIPT_DIR/viewer/dist"
+elif [ -f "$SCRIPT_DIR/viewer/package.json" ]; then
+  if ! command -v npm >/dev/null 2>&1; then
+    echo "ERROR: Built site not found and npm is not installed to build viewer/." >&2
+    exit 1
+  fi
+  echo "Building viewer in $SCRIPT_DIR/viewer..."
+  (
+    cd "$SCRIPT_DIR/viewer"
+    if [ ! -d "node_modules" ]; then
+      npm install
+    fi
+    npm run build
+  )
   DIR="$SCRIPT_DIR/viewer/dist"
 else
   echo "ERROR: index.html not found in $SCRIPT_DIR/site or $SCRIPT_DIR/viewer/dist." >&2
-  echo "Put the built web app (viewer/dist/) inside site/ or run 'cd viewer && npm run build'." >&2
   exit 1
 fi
 
