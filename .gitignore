@@ -3,6 +3,7 @@ data/
 outputs/
 colmap_runs/
 tools/
+docs/submission/
 
 # === Python ===
 __pycache__/
