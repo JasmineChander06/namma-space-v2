@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><style>
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 0;
+  font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+  color: #1f2937;
+  font-size: 9pt;
+  line-height: 1.36;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.page {
+  width: 210mm;
+  height: 297mm;
+  padding: 11mm 14mm 11mm 14mm;
+  position: relative;
+  overflow: hidden;
+  page-break-after: always;
+  background: #ffffff;
+}
+.page:last-child {
+  page-break-after: auto;
+}
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 8pt;
+  color: #6b7280;
+  border-bottom: 0.8pt solid #d1d5db;
+  padding-bottom: 3pt;
+  margin-bottom: 8pt;
+}
+.page-footer {
+  position: absolute;
+  left: 14mm;
+  right: 14mm;
+  bottom: 7mm;
+  text-align: center;
+  font-size: 8pt;
+  color: #6b7280;
+  border-top: 0.6pt solid #e5e7eb;
+  padding-top: 3pt;
+}
+h1.page-title {
+  margin: 0 0 2pt 0;
+  font-size: 16.5pt;
+  font-weight: 700;
+  color: #1e40af;
+  letter-spacing: -0.2pt;
+}
+.subtitle {
+  margin: 0 0 8pt 0;
+  font-size: 8.8pt;
+  color: #4b5563;
+}
+h2 {
+  margin: 7pt 0 3.5pt 0;
+  font-size: 10pt;
+  font-weight: 700;
+  color: #111827;
+}
+p {
+  margin: 0 0 4.5pt 0;
+}
+code {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 8.2pt;
+  background: #f3f4f6;
+  padding: 0.5pt 2.5pt;
+  border-radius: 2pt;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 3pt 0 6pt 0;
+  font-size: 8.2pt;
+}
+th, td {
+  border: 0.7pt solid #cbd5e1;
+  padding: 3.5pt 5.5pt;
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  background: #e8eef7;
+  color: #1e293b;
+  font-weight: 700;
+}
+.fill {
+  background: #fef08a;
+  color: #713f12;
+  font-weight: 700;
+  padding: 0 2.5pt;
+  border: 0.5pt solid #eab308;
+  border-radius: 2pt;
+}
+.arch-row {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 3pt;
+  margin: 4pt 0 2pt 0;
+}
+.arch-box {
+  flex: 1;
+  border: 1pt solid #3b82f6;
+  border-radius: 4pt;
+  padding: 4pt 4pt;
+  background: #f8fafc;
+  text-align: center;
+  font-size: 7.4pt;
+  line-height: 1.25;
+}
+.arch-box .b-title {
+  font-weight: 700;
+  color: #1e3a8a;
+  margin-bottom: 2pt;
+}
+.arch-box .b-tag {
+  margin-top: 2.5pt;
+  font-weight: 700;
+  font-size: 7pt;
+  color: #0f766e;
+}
+.arch-box .b-tag.oss {
+  color: #4338ca;
+}
+.arch-arrow {
+  display: flex;
+  align-items: center;
+  font-size: 10pt;
+  color: #3b82f6;
+  font-weight: 700;
+}
+.fig-cap {
+  text-align: center;
+  font-style: italic;
+  font-size: 7.8pt;
+  color: #4b5563;
+  margin-bottom: 6pt;
+}
+.thumb-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6pt;
+  margin-top: 4pt;
+}
+.thumb-card {
+  border: 0.7pt solid #cbd5e1;
+  border-radius: 3pt;
+  padding: 3pt;
+  background: #f8fafc;
+  text-align: center;
+}
+.thumb-card img {
+  width: 100%;
+  height: 25mm;
+  object-fit: cover;
+  border-radius: 2pt;
+  display: block;
+}
+.thumb-card .t-cap {
+  font-size: 7.2pt;
+  color: #475569;
+  margin-top: 2pt;
+}
+ol.steps {
+  margin: 2pt 0 5pt 0;
+  padding-left: 14pt;
+}
+ol.steps li {
+  margin-bottom: 3.5pt;
+}
+.callout {
+  border-left: 2.5pt solid #2563eb;
+  background: #eff6ff;
+  padding: 5pt 8pt;
+  margin: 6pt 0;
+  font-size: 8.5pt;
+}
+</style></head>
+<body>
+<div class="page">
+  <div class="page-header">
+    <span>Namma Space Round 2 &middot; Additional Links &amp; Prototypes</span>
+    <span>Team <span class="fill">[FILL: Team ID]</span> &middot; <span class="fill">[FILL: Team Name]</span></span>
+  </div>
+  <h1 class="page-title">Additional Links &amp; Prototypes</h1>
+  <p class="subtitle">Live deployment, source repository, walkthrough video &amp; quick-start guide</p>
+
+  <h2>Submission Links</h2>
+  <table>
+    <tr><th style="width:28%;">Item</th><th>URL / Reference</th></tr>
+    <tr><td><b>Live Web App</b></td><td><a href="https://namma-space-v2.pages.dev/">https://namma-space-v2.pages.dev/</a></td></tr>
+    <tr><td><b>GitHub Repository</b></td><td><a href="https://github.com/JasmineChander06/namma-space-v2">https://github.com/JasmineChander06/namma-space-v2</a></td></tr>
+    <tr><td><b>Submission Branch</b></td><td><a href="https://github.com/JasmineChander06/namma-space-v2/tree/round2-backward-path">https://github.com/JasmineChander06/namma-space-v2/tree/round2-backward-path</a></td></tr>
+    <tr><td><b>Demo / Walkthrough Video</b></td><td><span class="fill">[FILL: Demo video URL]</span></td></tr>
+    <tr><td><b>Technical Abstract File</b></td><td><code>docs/submission/Technical_Abstract.pdf</code> (5 pages)</td></tr>
+    <tr><td><b>Repo Commit Hash</b></td><td><code>b970694</code> (branch <code>round2-backward-path</code>)</td></tr>
+  </table>
+
+  <h2>Live Deployment Header Check (<code>curl.exe -I</code>)</h2>
+  <table>
+    <tr><th style="width:36%;">Header</th><th>Observed Value on <code>https://namma-space-v2.pages.dev/</code></th></tr>
+    <tr><td>HTTP Status</td><td><code>HTTP/1.1 200 OK</code></td></tr>
+    <tr><td>Cross-Origin-Opener-Policy</td><td><code>same-origin</code></td></tr>
+    <tr><td>Cross-Origin-Embedder-Policy</td><td><code>require-corp</code></td></tr>
+  </table>
+
+  <h2>4-Step Quick How-To</h2>
+  <div class="callout">
+    1. Open <a href="https://namma-space-v2.pages.dev/">https://namma-space-v2.pages.dev/</a> and click <b>Click to Start</b> to enter first-person roam mode (WASD + mouse).<br>
+    2. Press <code>Esc</code> (or press <code>/</code> / <code>Ctrl+K</code>) and click any <b>POI label</b> (or search result) to inspect its card.<br>
+    3. Click <b>Navigate</b> to plan the obstacle-free cyan A* route, and press <code>G</code> to auto-walk or follow turn-by-turn cues.<br>
+    4. Press <code>K</code> at any time (or after arrival) to compute and follow the amber <b>Return</b> route back to your start.
+  </div>
+  <div class="page-footer">Page 1 of 1</div>
+</div>
+</body>
+</html>

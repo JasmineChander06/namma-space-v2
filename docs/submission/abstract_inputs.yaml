@@ -1,0 +1,39 @@
+# User-supplied inputs for Namma Space Round 2 Technical Abstract & Links Page.
+# Replace every "[FILL]" value with your real team/capture details, then run:
+#   python scripts/build_abstract.py
+
+team_id: "[FILL]"
+team_name: "[FILL]"
+
+members:
+  - name: "[FILL]"
+    lead: true
+    college: "[FILL]"
+    year_programme: "[FILL]"
+    role: "[FILL]"
+  - name: "[FILL]"
+    lead: false
+    college: "[FILL]"
+    year_programme: "[FILL]"
+    role: "[FILL]"
+  - name: "[FILL]"
+    lead: false
+    college: "[FILL]"
+    year_programme: "[FILL]"
+    role: "[FILL]"
+
+capture:
+  phone_model: "[FILL]"
+  venue_name: "[FILL]"
+  city: "[FILL]"
+  captured_by: "[FILL]"
+  approx_area_sqm: "[FILL]"
+
+tape_measurements:
+  wall_length_m: "[FILL]"
+  wall_width_m: "[FILL]"
+  ceiling_height_m: "[FILL]"
+  scale_error_summary: "[FILL]"
+
+links:
+  demo_video_url: "[FILL]"
