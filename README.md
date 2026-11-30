@@ -8,7 +8,7 @@ Built for the **Techfest 2026-27 Namma Space Challenge**.
 
 ## Live Demos
 
-* **Round 2 (Evaluate this one)**: [https://namma-ml-viewer-r2.parthbhardwaj0906.workers.dev](https://namma-ml-viewer-r2.parthbhardwaj0906.workers.dev)
+* **Round 2 (Evaluate this one)**[https://namma-space-v2.pages.dev/]
   * **Platform**: Cloudflare Workers (static assets)
   * Features full Round 2 deliverables: 3D POI labeling, fuzzy spatial search, collision-free, near-optimal route pathfinding, turn-by-turn HUD guidance, smooth camera jumps, in-browser POI authoring mode, and automated walk navigation.
 * **Round 1 (Unchanged reference)**: [https://namma-ml-viewer.pages.dev/](https://namma-ml-viewer.pages.dev/)

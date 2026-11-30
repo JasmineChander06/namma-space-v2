@@ -86,11 +86,9 @@ Direct corridor navigation between adjacent POIs.
 
 | Pair | HUD distance | Tape-measured distance | Error |
 |---|---|---|---|
-| | | | |
-| | | | |
-| | | | |
-| | | | |
-| | | | |
+|Short:measuring tape -> study table |0.92m |0.96m |0.04m |
+|Medium: black table-> Last row middle bench |7.95m |7.72m |0.23m |
+|Long: door->Last bench|11.59m |11.85m |0.26m |
 
 ---
 
